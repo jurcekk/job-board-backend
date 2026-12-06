@@ -1,10 +1,24 @@
+# Local development services. Spring Boot starts them automatically when the app starts
+# (spring-boot-docker-compose) and connects to MySQL without any datasource settings.
+# These passwords are for your own machine only; production uses environment variables.
 services:
   mysql:
-    image: 'mysql:latest'
+    image: 'mysql:8.4'
     environment:
-      - 'MYSQL_DATABASE=mydatabase'
-      - 'MYSQL_PASSWORD=secret'
-      - 'MYSQL_ROOT_PASSWORD=verysecret'
-      - 'MYSQL_USER=myuser'
+      - 'MYSQL_DATABASE=jobboard'
+      - 'MYSQL_USER=jobboard'
+      - 'MYSQL_PASSWORD=jobboard'
+      - 'MYSQL_ROOT_PASSWORD=root'
     ports:
-      - '3306'
+      - '3306:3306'   # fixed port, so IntelliJ's Database tool can connect to localhost:3306
+    volumes:
+      - mysql-data:/var/lib/mysql   # keeps the data when the container is recreated
+
+  mailpit:
+    image: 'axllent/mailpit:v1.34'
+    ports:
+      - '1025:1025'   # SMTP: the app sends emails here
+      - '8025:8025'   # inbox web page: http://localhost:8025
+
+volumes:
+  mysql-data:

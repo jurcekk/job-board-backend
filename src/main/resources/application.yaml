@@ -1,3 +1,19 @@
+# Settings shared by every environment (dev, test, prod).
 spring:
   application:
     name: job-board-backend
+
+  profiles:
+    # Used only when no profile is chosen. Production will set SPRING_PROFILES_ACTIVE=prod.
+    default: dev
+
+  jpa:
+    # Keep the database connection only for the service call, not for the whole web request.
+    open-in-view: false
+    hibernate:
+      # Flyway creates the tables; Hibernate only checks that the entities match them.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        # Store and read timestamps in UTC, whatever the server's time zone is.
+        jdbc.time_zone: UTC

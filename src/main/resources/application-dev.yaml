@@ -1,0 +1,7 @@
+# Settings for local development only (the "dev" profile).
+# MySQL needs no settings here: Docker Compose support reads them from compose.yaml.
+spring:
+  mail:
+    # Mailpit from compose.yaml catches every email; read them at http://localhost:8025
+    host: localhost
+    port: 1025
