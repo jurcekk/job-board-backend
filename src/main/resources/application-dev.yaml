@@ -16,3 +16,7 @@ app:
   storage:
     # Uploaded CVs and logos. The folder is git-ignored.
     root: ./uploads
+  dev-data:
+    # Fill an empty database with sample companies, jobs and users on startup (see DevDataSeeder).
+    # Runs once: if the sample data is already there, nothing happens.
+    enabled: true

@@ -50,6 +50,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @SpringBootTest(properties = {
         "app.storage.root=" + ApiTestBase.UPLOADS,
+        // "dev" is the default profile, so tests read application-dev.yaml too; they bring their own data.
+        "app.dev-data.enabled=false",
         // Lets tests count SQL statements (see JobSearchQueryCountTests); the second line keeps the
         // statistics out of the log.
         "spring.jpa.properties.hibernate.generate_statistics=true",
