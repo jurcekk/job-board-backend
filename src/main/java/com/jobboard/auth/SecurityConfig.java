@@ -40,6 +40,9 @@ public class SecurityConfig {
             "/error" // Spring's error page, so real errors aren't hidden behind a 401
     };
 
+    /** Reference lists anyone may read (GET only). */
+    private static final String[] PUBLIC_LISTS = {"/api/v1/categories", "/api/v1/industries", "/api/v1/skills"};
+
     /** Hashes and checks passwords. A bean, so AuthService (and tests) get it injected. */
     @Bean
     PasswordEncoder passwordEncoder() {
@@ -91,6 +94,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll() // register, login, ...
+                        .requestMatchers(HttpMethod.GET, PUBLIC_LISTS).permitAll()
                         .requestMatchers("/api/v1/users/me/**").hasRole(Role.USER.name())
                         .requestMatchers("/api/v1/companies/me/**").hasRole(Role.COMPANY.name())
                         .anyRequest().authenticated())

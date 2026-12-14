@@ -31,7 +31,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * (and MySQL) once and reuses it for all of them.
  * <p>
  * Unlike @DataJpaTest, these tests are not rolled back (the app commits its own transactions, like
- * in production), so every table is emptied before each test instead.
+ * in production), so every table is emptied before each test instead. Only the fixed lists that
+ * Flyway fills (categories, industries) are kept.
  * <p>
  * Emails go to {@link RecordingMailSender} instead of a mail server.
  */
@@ -69,7 +70,7 @@ public abstract class ApiTestBase {
                 try (ResultSet rows = statement.executeQuery("""
                         SELECT table_name FROM information_schema.tables
                         WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'
-                          AND table_name <> 'flyway_schema_history'
+                          AND table_name NOT IN ('flyway_schema_history', 'categories', 'industries')
                         """)) {
                     while (rows.next()) {
                         tables.add(rows.getString(1));
