@@ -11,10 +11,12 @@ public class UserService {
 
     private final UserRepository users;
     private final SkillService skillService;
+    private final UserHistoryService history;
 
-    public UserService(UserRepository users, SkillService skillService) {
+    public UserService(UserRepository users, SkillService skillService, UserHistoryService history) {
         this.users = users;
         this.skillService = skillService;
+        this.history = history;
     }
 
     /**
@@ -23,7 +25,7 @@ public class UserService {
      */
     @Transactional(readOnly = true)
     public UserProfileResponse getProfile(Long accountId) {
-        return UserProfileResponse.from(find(accountId));
+        return toResponse(find(accountId));
     }
 
     @Transactional
@@ -38,14 +40,19 @@ public class UserService {
                 Text.trimToNull(request.city()),
                 Text.countryCode(request.country()),
                 request.profilePublic());
-        return UserProfileResponse.from(user);
+        return toResponse(user);
     }
 
     @Transactional
     public UserProfileResponse replaceSkills(Long accountId, UpdateSkillsRequest request) {
         User user = find(accountId);
         user.replaceSkills(skillService.findOrCreate(request.skills()));
-        return UserProfileResponse.from(user);
+        return toResponse(user);
+    }
+
+    private UserProfileResponse toResponse(User user) {
+        Long accountId = user.getAccountId();
+        return UserProfileResponse.from(user, history.listExperiences(accountId), history.listEducations(accountId));
     }
 
     private User find(Long accountId) {

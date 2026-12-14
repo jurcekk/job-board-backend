@@ -96,6 +96,16 @@ public abstract class ApiTestBase {
         return mvc.get().uri(uri).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
     }
 
+    /** A POST request with a JSON body, sent by a logged-in caller. */
+    protected MockMvcTester.MockMvcRequestBuilder postJsonWithToken(String uri, String accessToken, String json) {
+        return postJson(uri, json).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
+    }
+
+    /** A DELETE request sent by a logged-in caller. */
+    protected MockMvcTester.MockMvcRequestBuilder deleteWithToken(String uri, String accessToken) {
+        return mvc.delete().uri(uri).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
+    }
+
     /** A PUT request with a JSON body, sent by a logged-in caller. */
     protected MockMvcTester.MockMvcRequestBuilder putJsonWithToken(String uri, String accessToken, String json) {
         return mvc.put().uri(uri).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
@@ -146,12 +156,16 @@ public abstract class ApiTestBase {
                 """.formatted(email, password));
     }
 
+    /** Reads one value from a response's JSON body, e.g. jsonValue(result, "$.id"). */
+    protected static <T> T jsonValue(MvcTestResult result, String jsonPath) {
+        return JsonPath.read(new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8), jsonPath);
+    }
+
     /** Logs in a verified account and returns its access token. */
     protected String accessTokenFor(String email) {
         MvcTestResult result = login(email, PASSWORD).exchange();
         assertThat(result).hasStatus(HttpStatus.OK);
-        String body = new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
-        return JsonPath.read(body, "$.accessToken");
+        return jsonValue(result, "$.accessToken");
     }
 
     /** A new USER account, verified and logged in. Returns its access token. */

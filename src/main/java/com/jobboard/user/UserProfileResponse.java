@@ -5,13 +5,16 @@ import com.jobboard.reference.Skill;
 import java.util.List;
 
 /**
- * The logged-in user's own profile. Skills are sorted by name; the order they were added in isn't stored.
+ * The logged-in user's own profile, with everything on it, so a profile page needs one request.
+ * Skills are sorted by name; work experience and education newest first.
  */
 public record UserProfileResponse(Long id, String email, String firstName, String lastName, String headline,
                                   String bio, String phone, String city, String country, boolean profilePublic,
-                                  List<String> skills) {
+                                  List<String> skills, List<WorkExperienceResponse> experiences,
+                                  List<EducationResponse> educations) {
 
-    static UserProfileResponse from(User user) {
+    static UserProfileResponse from(User user, List<WorkExperienceResponse> experiences,
+                                    List<EducationResponse> educations) {
         return new UserProfileResponse(
                 user.getAccountId(),
                 user.getAccount().getEmail(),
@@ -23,6 +26,8 @@ public record UserProfileResponse(Long id, String email, String firstName, Strin
                 user.getCity(),
                 user.getCountry(),
                 user.isProfilePublic(),
-                user.getSkills().stream().map(Skill::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList());
+                user.getSkills().stream().map(Skill::getName).sorted(String.CASE_INSENSITIVE_ORDER).toList(),
+                experiences,
+                educations);
     }
 }
