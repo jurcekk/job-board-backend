@@ -50,6 +50,19 @@ public class AuthController {
         return authService.login(request);
     }
 
+    /** Always 204, whether the email is registered or not. The link in the email works for 1 hour. */
+    @PostMapping("/forgot-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void forgotPassword(@Valid @RequestBody EmailRequest request) {
+        authService.forgotPassword(request.email());
+    }
+
+    @PostMapping("/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+    }
+
     /** Always 204, whether the email is unknown, unverified or already verified. */
     @PostMapping("/resend-verification")
     @ResponseStatus(HttpStatus.NO_CONTENT)

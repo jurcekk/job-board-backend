@@ -1,7 +1,9 @@
 package com.jobboard.auth;
 
+import com.jobboard.common.error.BadRequestException;
 import com.jobboard.common.error.ConflictException;
 import com.jobboard.common.error.ForbiddenException;
+import com.jobboard.common.error.NotFoundException;
 import com.jobboard.common.error.UnauthorizedException;
 import com.jobboard.company.Company;
 import com.jobboard.company.CompanyRepository;
@@ -23,6 +25,7 @@ import java.util.Locale;
 public class AuthService {
 
     static final Duration VERIFICATION_LINK_VALID_FOR = Duration.ofHours(24);
+    static final Duration RESET_LINK_VALID_FOR = Duration.ofHours(1);
 
     private final AccountRepository accounts;
     private final UserRepository users;
@@ -104,6 +107,37 @@ public class AuthService {
                     "Verify your email address before logging in. If the link has expired, ask for a new one.");
         }
         return new LoginResponse(jwtService.createAccessToken(account), "Bearer", jwtService.validFor().toSeconds());
+    }
+
+    /**
+     * Note: tokens issued before the change keep working until they expire (at most 1 hour). That is
+     * the price of stateless JWTs: the server keeps no list of logins it could cancel.
+     */
+    @Transactional
+    public void changePassword(Long accountId, ChangePasswordRequest request) {
+        Account account = accounts.findById(accountId)
+                .orElseThrow(() -> new NotFoundException("This account no longer exists."));
+        if (!passwordEncoder.matches(request.currentPassword(), account.getPasswordHash())) {
+            throw new BadRequestException("The current password is wrong.");
+        }
+        account.changePasswordHash(passwordEncoder.encode(request.newPassword()));
+    }
+
+    /** Emails a reset link if the email is registered. The caller gets the same answer either way. */
+    @Transactional
+    public void forgotPassword(String email) {
+        accounts.findByEmail(normalizeEmail(email)).ifPresent(account -> {
+            String token = tokens.issue(account, TokenType.PASSWORD_RESET, RESET_LINK_VALID_FOR);
+            events.publishEvent(new PasswordResetRequested(account.getId(), account.getEmail(), token));
+        });
+    }
+
+    @Transactional
+    public void resetPassword(ResetPasswordRequest request) {
+        Account account = tokens.use(request.token(), TokenType.PASSWORD_RESET);
+        account.changePasswordHash(passwordEncoder.encode(request.newPassword()));
+        // The link was opened from this inbox, which proves the address as well as a verification link would.
+        account.markEmailVerified();
     }
 
     private Account createAccount(String rawEmail, String password, Role role) {

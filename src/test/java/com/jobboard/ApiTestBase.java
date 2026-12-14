@@ -95,6 +95,12 @@ public abstract class ApiTestBase {
         return mvc.get().uri(uri).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
     }
 
+    /** A PUT request with a JSON body, sent by a logged-in caller. */
+    protected MockMvcTester.MockMvcRequestBuilder putJsonWithToken(String uri, String accessToken, String json) {
+        return mvc.put().uri(uri).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .contentType(MediaType.APPLICATION_JSON).content(json);
+    }
+
     // ---- Accounts: register, verify, log in -------------------------------------------------------
 
     protected void registerUser(String email) {
@@ -113,11 +119,16 @@ public abstract class ApiTestBase {
 
     /** Reads the token from the link in the newest verification email, like a person clicking it would. */
     protected String verificationTokenSentTo(String email) {
+        return tokenFromNewestEmail(email, VERIFICATION_LINK);
+    }
+
+    /** The token from the first link matching {@code link} in the newest email to this address. */
+    protected String tokenFromNewestEmail(String email, Pattern link) {
         List<SimpleMailMessage> emails = mail.sentTo(email);
         assertThat(emails).as("emails sent to " + email).isNotEmpty();
-        Matcher link = VERIFICATION_LINK.matcher(emails.getLast().getText());
-        assertThat(link.find()).as("the email contains a verification link").isTrue();
-        return link.group(1);
+        Matcher matcher = link.matcher(emails.getLast().getText());
+        assertThat(matcher.find()).as("the email contains a link like " + link).isTrue();
+        return matcher.group(1);
     }
 
     /** Clicks the link in the verification email. */

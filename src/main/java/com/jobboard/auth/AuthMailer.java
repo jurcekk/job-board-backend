@@ -9,8 +9,10 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import java.time.Duration;
+
 /**
- * Writes and sends the emails of the sign-up flow. In dev they all land in Mailpit: http://localhost:8025
+ * Writes and sends the emails of the sign-up and password flows. In dev they all land in Mailpit: http://localhost:8025
  * <p>
  * @TransactionalEventListener: this runs only after the transaction that published the event has
  * committed. So we never email a link whose token was rolled back, and a slow mail server doesn't keep
@@ -32,24 +34,46 @@ class AuthMailer {
 
     @TransactionalEventListener
     void sendVerificationEmail(VerificationEmailRequested event) {
-        SimpleMailMessage email = new SimpleMailMessage();
-        email.setFrom(app.mailFrom());
-        email.setTo(event.email());
-        email.setSubject("Confirm your email address");
-        email.setText("""
+        send(event.accountId(), event.email(), "Confirm your email address", """
                 Welcome to Job Board!
 
-                Confirm your email address by opening this link within %d hours:
+                Confirm your email address by opening this link within %s:
                 %s/verify-email?token=%s
 
                 If you didn't create an account, you can ignore this email.
-                """.formatted(AuthService.VERIFICATION_LINK_VALID_FOR.toHours(), app.frontendUrl(), event.token()));
+                """.formatted(inWords(AuthService.VERIFICATION_LINK_VALID_FOR), app.frontendUrl(), event.token()));
+    }
+
+    @TransactionalEventListener
+    void sendPasswordResetEmail(PasswordResetRequested event) {
+        send(event.accountId(), event.email(), "Reset your password", """
+                Someone asked to reset the password of your Job Board account.
+
+                Choose a new password by opening this link within %s:
+                %s/reset-password?token=%s
+
+                If it wasn't you, ignore this email: your password stays the same.
+                """.formatted(inWords(AuthService.RESET_LINK_VALID_FOR), app.frontendUrl(), event.token()));
+    }
+
+    private void send(Long accountId, String to, String subject, String text) {
+        SimpleMailMessage email = new SimpleMailMessage();
+        email.setFrom(app.mailFrom());
+        email.setTo(to);
+        email.setSubject(subject);
+        email.setText(text);
         try {
             mailSender.send(email);
         } catch (MailException e) {
-            // The account is already saved; the user can ask for a new link. We log the account id,
+            // The data is already saved; the user can ask for a new link. We log the account id,
             // not the email address: logs shouldn't collect personal data.
-            log.warn("Could not send the verification email for account {}: {}", event.accountId(), e.getMessage());
+            log.warn("Could not send \"{}\" to account {}: {}", subject, accountId, e.getMessage());
         }
+    }
+
+    /** "1 hour", "24 hours". */
+    private static String inWords(Duration duration) {
+        long hours = duration.toHours();
+        return hours == 1 ? "1 hour" : hours + " hours";
     }
 }
