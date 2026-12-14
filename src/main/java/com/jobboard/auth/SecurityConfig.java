@@ -102,6 +102,9 @@ public class SecurityConfig {
                         // Creating and changing jobs: companies only. Which job is whose is checked in the service.
                         .requestMatchers(HttpMethod.POST, "/api/v1/jobs").hasRole(Role.COMPANY.name())
                         .requestMatchers(HttpMethod.PUT, "/api/v1/jobs/*").hasRole(Role.COMPANY.name())
+                        .requestMatchers(HttpMethod.POST, "/api/v1/jobs/*/publish", "/api/v1/jobs/*/close")
+                        .hasRole(Role.COMPANY.name())
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/jobs/*").hasRole(Role.COMPANY.name())
                         .anyRequest().authenticated())
                 // Read "Authorization: Bearer <jwt>" on every request and log the caller in for that request.
                 .oauth2ResourceServer(oauth2 -> oauth2

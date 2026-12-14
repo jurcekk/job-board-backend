@@ -260,6 +260,20 @@ public abstract class ApiTestBase {
         return JSON.writeValueAsString(value);
     }
 
+    /** Fills in what a company needs before it can publish jobs: a country and a description. */
+    protected void completeCompanyProfile(String companyToken) {
+        assertThat(putJsonWithToken("/api/v1/companies/me", companyToken, """
+                {"name": "Acme", "description": "We build rockets.", "city": "Berlin", "country": "DE"}
+                """)).hasStatus(HttpStatus.OK);
+    }
+
+    /** Creates a job and publishes it (the company's profile must be complete). Returns its id. */
+    protected Long publishedJob(String companyToken, Map<String, Object> fields) {
+        Long id = createJob(companyToken, fields);
+        assertThat(postJsonWithToken("/api/v1/jobs/" + id + "/publish", companyToken, "")).hasStatus(HttpStatus.OK);
+        return id;
+    }
+
     /** Creates a draft job and returns its id. */
     protected Long createJob(String companyToken, Map<String, Object> fields) {
         MvcTestResult result = postJsonWithToken("/api/v1/jobs", companyToken, toJson(fields)).exchange();

@@ -2,6 +2,7 @@ package com.jobboard.job;
 
 import com.jobboard.common.Text;
 import com.jobboard.common.error.BadRequestException;
+import com.jobboard.common.error.ConflictException;
 import com.jobboard.common.error.NotFoundException;
 import com.jobboard.company.Company;
 import com.jobboard.company.CompanyRepository;
@@ -65,6 +66,43 @@ public class CompanyJobService {
         return JobPostingResponse.of(job);
     }
 
+    /**
+     * DRAFT or CLOSED → PUBLISHED. The company must have filled in its country and description (job seekers
+     * look at them), and the expiration date must still be in the allowed window: a draft may have waited
+     * a long time.
+     */
+    @Transactional
+    public JobPostingResponse publish(Long companyId, Long jobId) {
+        JobPosting job = findOwn(companyId, jobId);
+        Company company = job.getCompany();
+        if (company.getCountry() == null || company.getDescription() == null) {
+            throw new ConflictException(
+                    "Add your company's country and description to its profile before publishing a job.");
+        }
+        if (!allowedExpirationDate(job.getExpirationDate())) {
+            throw new ConflictException("Change the expiration date first. " + expirationDateRule());
+        }
+        job.publish(clock.instant());
+        return JobPostingResponse.of(job);
+    }
+
+    /** PUBLISHED → CLOSED: no longer shown, no new applications. Publishing it again reopens it. */
+    @Transactional
+    public JobPostingResponse close(Long companyId, Long jobId) {
+        JobPosting job = findOwn(companyId, jobId);
+        job.close(clock.instant());
+        return JobPostingResponse.of(job);
+    }
+
+    /**
+     * A soft delete: the row stays (applications will point to it) but the job is gone for everyone,
+     * its company included. Allowed in every state.
+     */
+    @Transactional
+    public void delete(Long companyId, Long jobId) {
+        findOwn(companyId, jobId).delete(clock.instant());
+    }
+
     /** All the company's jobs, in every state except deleted, newest first. */
     @Transactional(readOnly = true)
     public List<JobSummary> listOwn(Long companyId) {
@@ -95,18 +133,25 @@ public class CompanyJobService {
                 request.expirationDate());
     }
 
+    private void checkExpirationDate(LocalDate date) {
+        if (!allowedExpirationDate(date)) {
+            throw new BadRequestException(expirationDateRule());
+        }
+    }
+
     /**
      * Tomorrow at the earliest, 60 days ahead at the latest. "Today" comes from the market clock
      * (Brussels time), not from this computer's time zone.
      */
-    void checkExpirationDate(LocalDate date) {
+    private boolean allowedExpirationDate(LocalDate date) {
         LocalDate today = LocalDate.now(clock);
-        LocalDate earliest = today.plusDays(1);
-        LocalDate latest = today.plusDays(MAX_DAYS_AHEAD);
-        if (date.isBefore(earliest) || date.isAfter(latest)) {
-            throw new BadRequestException("The expiration date must be between " + earliest + " (tomorrow) and "
-                    + latest + " (" + MAX_DAYS_AHEAD + " days from today).");
-        }
+        return date.isAfter(today) && !date.isAfter(today.plusDays(MAX_DAYS_AHEAD));
+    }
+
+    private String expirationDateRule() {
+        LocalDate today = LocalDate.now(clock);
+        return "The expiration date must be between " + today.plusDays(1) + " (tomorrow) and "
+                + today.plusDays(MAX_DAYS_AHEAD) + " (" + MAX_DAYS_AHEAD + " days from today).";
     }
 
     private Category category(Long categoryId) {
