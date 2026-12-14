@@ -15,7 +15,7 @@ public record JobSummary(Long id, CompanySummary company, String title, WorkMode
                          Salary salary, String city, String country, JobStatus status, LocalDate expirationDate,
                          Instant publishedAt) {
 
-    static JobSummary of(JobPosting job) {
+    public static JobSummary of(JobPosting job) {
         return new JobSummary(
                 job.getId(),
                 CompanySummary.of(job.getCompany()),
