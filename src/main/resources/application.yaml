@@ -17,3 +17,7 @@ spring:
       hibernate:
         # Store and read timestamps in UTC, whatever the server's time zone is.
         jdbc.time_zone: UTC
+
+# Our own settings, read by com.jobboard.common.AppProperties.
+app:
+  mail-from: "Job Board <no-reply@jobboard.local>"

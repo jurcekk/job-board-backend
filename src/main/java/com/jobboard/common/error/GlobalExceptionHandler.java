@@ -18,9 +18,9 @@ import java.util.List;
 /**
  * Turns exceptions into error responses in one standard JSON format, RFC 9457 "Problem Details":
  * <pre>
- * {"type": "about:blank", "title": "Conflict", "status": 409,
- *  "detail": "An account with this email already exists.", "instance": "/api/v1/auth/register/user"}
+ * {"title": "Conflict", "status": 409, "detail": "An account with this email already exists."}
  * </pre>
+ * The standard's optional "type" field is left out, which means "a plain HTTP error".
  * The parent class, ResponseEntityExceptionHandler, already does this for Spring's own errors
  * (malformed JSON, unknown URL, wrong HTTP method, ...). We add our own exceptions below.
  */
@@ -43,6 +43,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         body.setDetail("One or more fields are invalid.");
         body.setProperty("errors", errors);
         return handleExceptionInternal(ex, body, headers, status, request);
+    }
+
+    /** 400: the fields are fine, but the request can't be carried out, e.g. an expired link. */
+    @ExceptionHandler(BadRequestException.class)
+    ProblemDetail handleBadRequest(BadRequestException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
     /** 409: our services found a clash, e.g. a duplicate email. */

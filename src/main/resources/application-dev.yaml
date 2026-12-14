@@ -5,3 +5,7 @@ spring:
     # Mailpit from compose.yaml catches every email; read them at http://localhost:8025
     host: localhost
     port: 1025
+
+app:
+  # The future JavaScript frontend (Vite's default port). Links in emails point here.
+  frontend-url: http://localhost:5173

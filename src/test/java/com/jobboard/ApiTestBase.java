@@ -22,17 +22,27 @@ import java.util.List;
  * <p>
  * Unlike @DataJpaTest, these tests are not rolled back (the app commits its own transactions, like
  * in production), so every table is emptied before each test instead.
+ * <p>
+ * Emails go to {@link RecordingMailSender} instead of a mail server.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, RecordingMailSender.class})
 public abstract class ApiTestBase {
 
     @Autowired
     protected MockMvcTester mvc;
 
     @Autowired
+    protected RecordingMailSender mail;
+
+    @Autowired
     private JdbcTemplate jdbc;
+
+    @BeforeEach
+    void forgetSentEmails() {
+        mail.reset();
+    }
 
     @BeforeEach
     void emptyAllTables() {

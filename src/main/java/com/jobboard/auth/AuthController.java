@@ -36,4 +36,18 @@ public class AuthController {
     public AccountResponse registerCompany(@Valid @RequestBody RegisterCompanyRequest request) {
         return AccountResponse.from(authService.registerCompany(request));
     }
+
+    /** 204 No Content: it worked, and there is nothing to send back. */
+    @PostMapping("/verify-email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
+        authService.verifyEmail(request.token());
+    }
+
+    /** Always 204, whether the email is unknown, unverified or already verified. */
+    @PostMapping("/resend-verification")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resendVerification(@Valid @RequestBody EmailRequest request) {
+        authService.resendVerification(request.email());
+    }
 }

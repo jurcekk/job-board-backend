@@ -5,10 +5,12 @@ import com.jobboard.company.Company;
 import com.jobboard.company.CompanyRepository;
 import com.jobboard.user.User;
 import com.jobboard.user.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.util.Locale;
 
 /**
@@ -18,30 +20,39 @@ import java.util.Locale;
 @Service
 public class AuthService {
 
+    static final Duration VERIFICATION_LINK_VALID_FOR = Duration.ofHours(24);
+
     private final AccountRepository accounts;
     private final UserRepository users;
     private final CompanyRepository companies;
     private final PasswordEncoder passwordEncoder;
+    private final AccountTokenService tokens;
+    private final ApplicationEventPublisher events;
 
     // Constructor injection: Spring passes in the beans this service needs.
     public AuthService(AccountRepository accounts,
                        UserRepository users,
                        CompanyRepository companies,
-                       PasswordEncoder passwordEncoder) {
+                       PasswordEncoder passwordEncoder,
+                       AccountTokenService tokens,
+                       ApplicationEventPublisher events) {
         this.accounts = accounts;
         this.users = users;
         this.companies = companies;
         this.passwordEncoder = passwordEncoder;
+        this.tokens = tokens;
+        this.events = events;
     }
 
     /**
-     * @Transactional: both INSERTs (account + user) succeed together or not at all. If saving the user
-     * fails, the account row is rolled back too, so we never end up with an account without a profile.
+     * @Transactional: all INSERTs (account, user, token) succeed together or not at all. If saving the
+     * user fails, the account row is rolled back too, so we never end up with an account without a profile.
      */
     @Transactional
     public Account registerUser(RegisterUserRequest request) {
         Account account = createAccount(request.email(), request.password(), Role.USER);
         users.save(new User(account, request.firstName().trim(), request.lastName().trim()));
+        sendVerificationLink(account);
         return account;
     }
 
@@ -49,7 +60,28 @@ public class AuthService {
     public Account registerCompany(RegisterCompanyRequest request) {
         Account account = createAccount(request.email(), request.password(), Role.COMPANY);
         companies.save(new Company(account, request.name().trim()));
+        sendVerificationLink(account);
         return account;
+    }
+
+    /**
+     * No save() needed: the account was loaded in this transaction, so JPA notices the change
+     * ("dirty checking") and writes the UPDATE when the transaction commits.
+     */
+    @Transactional
+    public void verifyEmail(String token) {
+        tokens.use(token, TokenType.EMAIL_VERIFICATION).markEmailVerified();
+    }
+
+    /**
+     * Sends a new link if the email belongs to an unverified account, and does nothing otherwise.
+     * The caller gets the same answer either way, so this endpoint doesn't reveal who is registered.
+     */
+    @Transactional
+    public void resendVerification(String email) {
+        accounts.findByEmail(normalizeEmail(email))
+                .filter(account -> !account.isEmailVerified())
+                .ifPresent(this::sendVerificationLink);
     }
 
     private Account createAccount(String rawEmail, String password, Role role) {
@@ -59,6 +91,12 @@ public class AuthService {
         }
         // Never store the password itself: BCrypt turns it into a salted, deliberately slow hash.
         return accounts.save(new Account(email, passwordEncoder.encode(password), role));
+    }
+
+    private void sendVerificationLink(Account account) {
+        String token = tokens.issue(account, TokenType.EMAIL_VERIFICATION, VERIFICATION_LINK_VALID_FOR);
+        // AuthMailer sends the email once this transaction has committed.
+        events.publishEvent(new VerificationEmailRequested(account.getId(), account.getEmail(), token));
     }
 
     /** "Anna@Example.COM" and "anna@example.com" are the same login. */
