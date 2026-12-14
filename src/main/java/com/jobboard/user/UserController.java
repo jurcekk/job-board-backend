@@ -1,12 +1,18 @@
 package com.jobboard.user;
 
+import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Only accounts with the USER role get here: see the rules in SecurityConfig. */
+/**
+ * The logged-in user's own profile. Only accounts with the USER role get here (see SecurityConfig).
+ * The account id always comes from the token's "sub" claim, so "me" is always the caller.
+ */
 @RestController
 @RequestMapping("/api/v1/users/me")
 public class UserController {
@@ -17,12 +23,24 @@ public class UserController {
         this.userService = userService;
     }
 
-    /**
-     * @AuthenticationPrincipal: the logged-in caller, here the checked JWT. Its "sub" claim is the
-     * account id, so "me" is always the caller: nobody can ask for someone else's profile.
-     */
     @GetMapping
     public UserProfileResponse me(@AuthenticationPrincipal Jwt jwt) {
-        return userService.getProfile(Long.valueOf(jwt.getSubject()));
+        return userService.getProfile(accountId(jwt));
+    }
+
+    @PutMapping
+    public UserProfileResponse updateProfile(@AuthenticationPrincipal Jwt jwt,
+                                             @Valid @RequestBody UpdateUserProfileRequest request) {
+        return userService.updateProfile(accountId(jwt), request);
+    }
+
+    @PutMapping("/skills")
+    public UserProfileResponse replaceSkills(@AuthenticationPrincipal Jwt jwt,
+                                             @Valid @RequestBody UpdateSkillsRequest request) {
+        return userService.replaceSkills(accountId(jwt), request);
+    }
+
+    private static Long accountId(Jwt jwt) {
+        return Long.valueOf(jwt.getSubject());
     }
 }
