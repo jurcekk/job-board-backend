@@ -4,7 +4,9 @@ import com.jobboard.common.AppProperties;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -27,11 +29,16 @@ import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthen
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
 
 /**
  * Who may call what. Every request passes through Spring Security's filters before it reaches a
@@ -79,6 +86,30 @@ public class SecurityConfig {
         return decoder;
     }
 
+    /**
+     * CORS. A browser lets a page read answers from another origin (scheme + host + port) only if that
+     * server says so. The frontend runs on another origin (http://localhost:5173 in dev), so we allow exactly
+     * that one. Before a request with a token or a JSON body, the browser first asks with OPTIONS (a
+     * "preflight"); Spring answers it from this configuration, before any login check.
+     * <p>
+     * CORS protects people using browsers; curl and Postman ignore it. No cookies are involved (the token
+     * travels in a header), so credentials stay off.
+     */
+    @Bean
+    CorsConfigurationSource corsConfigurationSource(AppProperties app) {
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(List.of(app.frontendUrl()));
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
+        cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
+        // Response headers the frontend's JavaScript may read: the filename of a CV download.
+        cors.setExposedHeaders(List.of(HttpHeaders.CONTENT_DISPOSITION));
+        // The browser may reuse a preflight answer for an hour instead of asking before every request.
+        cors.setMaxAge(Duration.ofHours(1));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", cors);
+        return source;
+    }
+
     private static SecretKey secretKey(AppProperties app) {
         return new SecretKeySpec(app.jwt().secret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     }
@@ -106,6 +137,8 @@ public class SecurityConfig {
         http
                 // Tokens travel in a header, not a cookie, so CSRF protection isn't needed.
                 .csrf(AbstractHttpConfigurer::disable)
+                // Uses the corsConfigurationSource bean above.
+                .cors(Customizer.withDefaults())
                 // No server-side session: every request proves who it is with its token.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // The rules are checked top to bottom; the first one that matches the request wins.
