@@ -1,5 +1,6 @@
 package com.jobboard.auth;
 
+import com.jobboard.common.DbTime;
 import com.jobboard.common.error.BadRequestException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,7 +43,7 @@ public class AccountTokenService {
     public String issue(Account account, TokenType type, Duration validFor) {
         tokens.deleteByAccountAndTypeAndUsedAtIsNull(account, type);
         String token = newToken();
-        tokens.save(new AccountToken(account, type, hash(token), Instant.now().plus(validFor)));
+        tokens.save(new AccountToken(account, type, hash(token), DbTime.now().plus(validFor)));
         return token;
     }
 
@@ -52,7 +53,7 @@ public class AccountTokenService {
      */
     @Transactional
     public Account use(String token, TokenType type) {
-        Instant now = Instant.now();
+        Instant now = DbTime.now();
         AccountToken accountToken = tokens.findByTokenHashAndType(hash(token), type)
                 .filter(candidate -> candidate.isUsable(now))
                 .orElseThrow(() -> new BadRequestException(INVALID_LINK));

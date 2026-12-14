@@ -1,5 +1,6 @@
 package com.jobboard.file;
 
+import com.jobboard.common.DbTime;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -49,7 +50,7 @@ public class StoredFile {
 
     @PrePersist
     void onCreate() {
-        createdAt = Instant.now();
+        createdAt = DbTime.now();
     }
 
     public Long getId() {

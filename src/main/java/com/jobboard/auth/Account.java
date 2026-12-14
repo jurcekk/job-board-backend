@@ -1,5 +1,6 @@
 package com.jobboard.auth;
 
+import com.jobboard.common.DbTime;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -55,7 +56,7 @@ public class Account {
     /** Called by JPA just before the first INSERT. */
     @PrePersist
     void onCreate() {
-        Instant now = Instant.now();
+        Instant now = DbTime.now();
         createdAt = now;
         updatedAt = now;
     }
@@ -63,7 +64,7 @@ public class Account {
     /** Called by JPA just before every UPDATE. */
     @PreUpdate
     void onUpdate() {
-        updatedAt = Instant.now();
+        updatedAt = DbTime.now();
     }
 
     public void markEmailVerified() {

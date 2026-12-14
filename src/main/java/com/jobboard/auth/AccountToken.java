@@ -1,5 +1,6 @@
 package com.jobboard.auth;
 
+import com.jobboard.common.DbTime;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -57,7 +58,7 @@ public class AccountToken {
 
     @PrePersist
     void onCreate() {
-        createdAt = Instant.now();
+        createdAt = DbTime.now();
     }
 
     /** A token works once, and only before it expires. */

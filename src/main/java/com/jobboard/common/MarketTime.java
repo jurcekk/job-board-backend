@@ -16,8 +16,9 @@ public class MarketTime {
 
     public static final ZoneId ZONE = ZoneId.of("Europe/Brussels");
 
+    /** Ticks in whole microseconds, like the database (see DbTime). */
     @Bean
     Clock marketClock() {
-        return Clock.system(ZONE);
+        return Clock.tick(Clock.system(ZONE), DbTime.PRECISION);
     }
 }
