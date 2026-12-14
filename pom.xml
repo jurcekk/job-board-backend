@@ -143,6 +143,29 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <!-- Mockito needs a Java agent to mock classes. Attaching it while the tests run is being phased
+                 out by the JDK, so we name it here instead (as Mockito's documentation describes): the
+                 "properties" goal sets ${org.mockito:mockito-core:jar} to the jar's path. -Xshare:off turns off
+                 the JDK's class-data sharing for the test JVM, which otherwise prints a warning once an agent
+                 adds classes to the boot class path. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <argLine>-javaagent:${org.mockito:mockito-core:jar} -Xshare:off</argLine>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 

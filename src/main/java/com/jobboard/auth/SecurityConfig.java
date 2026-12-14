@@ -110,6 +110,11 @@ public class SecurityConfig {
                         // Applications: users apply and withdraw.
                         .requestMatchers(HttpMethod.POST, "/api/v1/jobs/*/applications",
                                 "/api/v1/applications/*/withdraw").hasRole(Role.USER.name())
+                        // ... companies review them. The CV of an application (/applications/*/cv) is for
+                        // both sides, so it only needs a login (anyRequest below); the service checks whose it is.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/jobs/*/applications", "/api/v1/applications/*")
+                        .hasRole(Role.COMPANY.name())
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/applications/*/status").hasRole(Role.COMPANY.name())
                         .anyRequest().authenticated())
                 // Read "Authorization: Bearer <jwt>" on every request and log the caller in for that request.
                 .oauth2ResourceServer(oauth2 -> oauth2
