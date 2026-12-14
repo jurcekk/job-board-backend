@@ -1,12 +1,11 @@
 package com.jobboard.common.error;
 
-/**
- * Thrown by services when a request clashes with data that already exists, e.g. an email that is
- * already registered. {@link GlobalExceptionHandler} turns it into "409 Conflict".
- */
-public class ConflictException extends RuntimeException {
+import org.springframework.http.HttpStatus;
+
+/** 409: the request clashes with data that already exists, e.g. an email that is already registered. */
+public class ConflictException extends ApiException {
 
     public ConflictException(String message) {
-        super(message);
+        super(HttpStatus.CONFLICT, message);
     }
 }

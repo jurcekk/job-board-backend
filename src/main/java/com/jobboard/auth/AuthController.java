@@ -44,6 +44,12 @@ public class AuthController {
         authService.verifyEmail(request.token());
     }
 
+    /** 200 with a token, 401 for a wrong email or password, 403 while the email isn't verified. */
+    @PostMapping("/login")
+    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
+    }
+
     /** Always 204, whether the email is unknown, unverified or already verified. */
     @PostMapping("/resend-verification")
     @ResponseStatus(HttpStatus.NO_CONTENT)

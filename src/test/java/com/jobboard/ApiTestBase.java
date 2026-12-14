@@ -1,19 +1,29 @@
 package com.jobboard;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.SimpleMailMessage;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Base class for API tests: the whole app runs against the Testcontainers MySQL, and requests go
@@ -29,6 +39,12 @@ import java.util.List;
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, RecordingMailSender.class})
 public abstract class ApiTestBase {
+
+    /** The password of every account the helpers below create. */
+    protected static final String PASSWORD = "correct-horse";
+
+    protected static final Pattern VERIFICATION_LINK =
+            Pattern.compile("http://localhost:5173/verify-email\\?token=([A-Za-z0-9_-]+)");
 
     @Autowired
     protected MockMvcTester mvc;
@@ -72,5 +88,71 @@ public abstract class ApiTestBase {
     /** A POST request with a JSON body, ready for assertThat(...). */
     protected MockMvcTester.MockMvcRequestBuilder postJson(String uri, String json) {
         return mvc.post().uri(uri).contentType(MediaType.APPLICATION_JSON).content(json);
+    }
+
+    /** A GET request sent by a logged-in caller. */
+    protected MockMvcTester.MockMvcRequestBuilder getWithToken(String uri, String accessToken) {
+        return mvc.get().uri(uri).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
+    }
+
+    // ---- Accounts: register, verify, log in -------------------------------------------------------
+
+    protected void registerUser(String email) {
+        assertThat(postJson("/api/v1/auth/register/user", """
+                {"email": "%s", "password": "%s", "firstName": "Anna", "lastName": "Novak"}
+                """.formatted(email, PASSWORD)))
+                .hasStatus(HttpStatus.CREATED);
+    }
+
+    protected void registerCompany(String email) {
+        assertThat(postJson("/api/v1/auth/register/company", """
+                {"email": "%s", "password": "%s", "name": "Acme"}
+                """.formatted(email, PASSWORD)))
+                .hasStatus(HttpStatus.CREATED);
+    }
+
+    /** Reads the token from the link in the newest verification email, like a person clicking it would. */
+    protected String verificationTokenSentTo(String email) {
+        List<SimpleMailMessage> emails = mail.sentTo(email);
+        assertThat(emails).as("emails sent to " + email).isNotEmpty();
+        Matcher link = VERIFICATION_LINK.matcher(emails.getLast().getText());
+        assertThat(link.find()).as("the email contains a verification link").isTrue();
+        return link.group(1);
+    }
+
+    /** Clicks the link in the verification email. */
+    protected void verifyEmail(String email) {
+        assertThat(postJson("/api/v1/auth/verify-email", """
+                {"token": "%s"}
+                """.formatted(verificationTokenSentTo(email))))
+                .hasStatus(HttpStatus.NO_CONTENT);
+    }
+
+    protected MockMvcTester.MockMvcRequestBuilder login(String email, String password) {
+        return postJson("/api/v1/auth/login", """
+                {"email": "%s", "password": "%s"}
+                """.formatted(email, password));
+    }
+
+    /** Logs in a verified account and returns its access token. */
+    protected String accessTokenFor(String email) {
+        MvcTestResult result = login(email, PASSWORD).exchange();
+        assertThat(result).hasStatus(HttpStatus.OK);
+        String body = new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
+        return JsonPath.read(body, "$.accessToken");
+    }
+
+    /** A new USER account, verified and logged in. Returns its access token. */
+    protected String accessTokenOfNewUser(String email) {
+        registerUser(email);
+        verifyEmail(email);
+        return accessTokenFor(email);
+    }
+
+    /** A new COMPANY account, verified and logged in. Returns its access token. */
+    protected String accessTokenOfNewCompany(String email) {
+        registerCompany(email);
+        verifyEmail(email);
+        return accessTokenFor(email);
     }
 }

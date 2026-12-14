@@ -21,3 +21,6 @@ spring:
 # Our own settings, read by com.jobboard.common.AppProperties.
 app:
   mail-from: "Job Board <no-reply@jobboard.local>"
+  jwt:
+    # How long a login lasts; after that, log in again (refresh tokens come after the MVP).
+    valid-for: 1h

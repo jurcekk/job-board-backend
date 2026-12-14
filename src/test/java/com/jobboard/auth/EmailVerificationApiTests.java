@@ -6,15 +6,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -23,7 +19,6 @@ class EmailVerificationApiTests extends ApiTestBase {
 
     private static final String VERIFY_URL = "/api/v1/auth/verify-email";
     private static final String RESEND_URL = "/api/v1/auth/resend-verification";
-    private static final Pattern LINK = Pattern.compile("http://localhost:5173/verify-email\\?token=([A-Za-z0-9_-]+)");
 
     @Autowired
     private AccountRepository accounts;
@@ -41,11 +36,11 @@ class EmailVerificationApiTests extends ApiTestBase {
         assertThat(mail.sentTo("anna@example.com")).singleElement().satisfies(email -> {
             assertThat(email.getFrom()).isEqualTo("Job Board <no-reply@jobboard.local>");
             assertThat(email.getSubject()).isEqualTo("Confirm your email address");
-            assertThat(email.getText()).containsPattern(LINK).contains("within 24 hours");
+            assertThat(email.getText()).containsPattern(VERIFICATION_LINK).contains("within 24 hours");
         });
 
         // The database holds only the hash of the token from the email, valid for 24 hours.
-        String token = tokenFromLastEmailTo("anna@example.com");
+        String token = verificationTokenSentTo("anna@example.com");
         assertThat(tokens.findAll()).singleElement().satisfies(stored -> {
             assertThat(stored.getType()).isEqualTo(TokenType.EMAIL_VERIFICATION);
             assertThat(stored.getTokenHash()).isNotEqualTo(token).isEqualTo(AccountTokenService.hash(token));
@@ -58,7 +53,7 @@ class EmailVerificationApiTests extends ApiTestBase {
     void theLinkFromTheEmailVerifiesTheAccount() {
         registerUser("anna@example.com");
 
-        assertThat(verify(tokenFromLastEmailTo("anna@example.com"))).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(verify(verificationTokenSentTo("anna@example.com"))).hasStatus(HttpStatus.NO_CONTENT);
 
         assertThat(isVerified("anna@example.com")).isTrue();
     }
@@ -66,7 +61,7 @@ class EmailVerificationApiTests extends ApiTestBase {
     @Test
     void aLinkWorksOnlyOnce() {
         registerUser("anna@example.com");
-        String token = tokenFromLastEmailTo("anna@example.com");
+        String token = verificationTokenSentTo("anna@example.com");
         assertThat(verify(token)).hasStatus(HttpStatus.NO_CONTENT);
 
         assertThat(verify(token))
@@ -78,7 +73,7 @@ class EmailVerificationApiTests extends ApiTestBase {
     @Test
     void rejectsAnExpiredLink() {
         registerUser("anna@example.com");
-        String token = tokenFromLastEmailTo("anna@example.com");
+        String token = verificationTokenSentTo("anna@example.com");
         // Travel in time: make the link look as if it was sent 25 hours ago.
         jdbc.update("UPDATE account_tokens SET expires_at = expires_at - INTERVAL 25 HOUR");
 
@@ -96,12 +91,12 @@ class EmailVerificationApiTests extends ApiTestBase {
     @Test
     void resendingSendsANewLinkAndTheOldOneStopsWorking() {
         registerUser("anna@example.com");
-        String oldToken = tokenFromLastEmailTo("anna@example.com");
+        String oldToken = verificationTokenSentTo("anna@example.com");
 
         assertThat(resend("ANNA@example.com")).hasStatus(HttpStatus.NO_CONTENT);
 
         assertThat(mail.sentTo("anna@example.com")).hasSize(2);
-        String newToken = tokenFromLastEmailTo("anna@example.com");
+        String newToken = verificationTokenSentTo("anna@example.com");
         assertThat(verify(oldToken)).hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(verify(newToken)).hasStatus(HttpStatus.NO_CONTENT);
     }
@@ -109,7 +104,7 @@ class EmailVerificationApiTests extends ApiTestBase {
     @Test
     void resendGivesTheSameAnswerForUnknownAndVerifiedEmails() {
         registerUser("anna@example.com");
-        assertThat(verify(tokenFromLastEmailTo("anna@example.com"))).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(verify(verificationTokenSentTo("anna@example.com"))).hasStatus(HttpStatus.NO_CONTENT);
 
         assertThat(resend("anna@example.com")).hasStatus(HttpStatus.NO_CONTENT);
         assertThat(resend("nobody@example.com")).hasStatus(HttpStatus.NO_CONTENT);
@@ -127,7 +122,7 @@ class EmailVerificationApiTests extends ApiTestBase {
         mail.comeBackUp();
         assertThat(resend("anna@example.com")).hasStatus(HttpStatus.NO_CONTENT);
 
-        assertThat(verify(tokenFromLastEmailTo("anna@example.com"))).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(verify(verificationTokenSentTo("anna@example.com"))).hasStatus(HttpStatus.NO_CONTENT);
     }
 
     @Test
@@ -143,13 +138,6 @@ class EmailVerificationApiTests extends ApiTestBase {
                 .bodyJson().extractingPath("$.errors[*].field").asArray().containsExactly("email");
     }
 
-    private void registerUser(String email) {
-        assertThat(postJson("/api/v1/auth/register/user", """
-                {"email": "%s", "password": "correct-horse", "firstName": "Anna", "lastName": "Novak"}
-                """.formatted(email)))
-                .hasStatus(HttpStatus.CREATED);
-    }
-
     private MockMvcTester.MockMvcRequestBuilder verify(String token) {
         return postJson(VERIFY_URL, """
                 {"token": "%s"}
@@ -160,15 +148,6 @@ class EmailVerificationApiTests extends ApiTestBase {
         return postJson(RESEND_URL, """
                 {"email": "%s"}
                 """.formatted(email));
-    }
-
-    /** Reads the token from the link in the newest email, like a person clicking it would. */
-    private String tokenFromLastEmailTo(String email) {
-        List<SimpleMailMessage> emails = mail.sentTo(email);
-        assertThat(emails).as("emails sent to " + email).isNotEmpty();
-        Matcher link = LINK.matcher(emails.getLast().getText());
-        assertThat(link.find()).as("the email contains a verification link").isTrue();
-        return link.group(1);
     }
 
     private boolean isVerified(String email) {

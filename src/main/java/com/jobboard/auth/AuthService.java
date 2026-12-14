@@ -1,6 +1,8 @@
 package com.jobboard.auth;
 
 import com.jobboard.common.error.ConflictException;
+import com.jobboard.common.error.ForbiddenException;
+import com.jobboard.common.error.UnauthorizedException;
 import com.jobboard.company.Company;
 import com.jobboard.company.CompanyRepository;
 import com.jobboard.user.User;
@@ -28,6 +30,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AccountTokenService tokens;
     private final ApplicationEventPublisher events;
+    private final JwtService jwtService;
 
     // Constructor injection: Spring passes in the beans this service needs.
     public AuthService(AccountRepository accounts,
@@ -35,13 +38,15 @@ public class AuthService {
                        CompanyRepository companies,
                        PasswordEncoder passwordEncoder,
                        AccountTokenService tokens,
-                       ApplicationEventPublisher events) {
+                       ApplicationEventPublisher events,
+                       JwtService jwtService) {
         this.accounts = accounts;
         this.users = users;
         this.companies = companies;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
         this.events = events;
+        this.jwtService = jwtService;
     }
 
     /**
@@ -82,6 +87,23 @@ public class AuthService {
         accounts.findByEmail(normalizeEmail(email))
                 .filter(account -> !account.isEmailVerified())
                 .ifPresent(this::sendVerificationLink);
+    }
+
+    /**
+     * A wrong password and an unknown email get the same answer, so the error doesn't tell who is
+     * registered. Only a caller who knows the password learns that the email isn't verified yet.
+     * readOnly = true: this transaction only reads, which lets the database and Hibernate skip some work.
+     */
+    @Transactional(readOnly = true)
+    public LoginResponse login(LoginRequest request) {
+        Account account = accounts.findByEmail(normalizeEmail(request.email()))
+                .filter(candidate -> passwordEncoder.matches(request.password(), candidate.getPasswordHash()))
+                .orElseThrow(() -> new UnauthorizedException("Wrong email or password."));
+        if (!account.isEmailVerified()) {
+            throw new ForbiddenException(
+                    "Verify your email address before logging in. If the link has expired, ask for a new one.");
+        }
+        return new LoginResponse(jwtService.createAccessToken(account), "Bearer", jwtService.validFor().toSeconds());
     }
 
     private Account createAccount(String rawEmail, String password, Role role) {

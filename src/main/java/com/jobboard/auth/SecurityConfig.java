@@ -1,23 +1,44 @@
 package com.jobboard.auth;
 
+import com.jobboard.common.AppProperties;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.web.servlet.HandlerExceptionResolver;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
 
 /**
- * Decides which URLs are public and which need a logged-in account.
- * Public so far: the API documentation and the auth endpoints. Step 4 adds JWT login and the role rules.
+ * Who may call what. Every request passes through Spring Security's filters before it reaches a
+ * controller: they read the JWT from the "Authorization: Bearer ..." header, check its signature and
+ * expiry, and then apply the rules below. Ownership ("is this your job?") is checked in the services.
  */
 @Configuration
 public class SecurityConfig {
+
+    private static final String[] PUBLIC_PATHS = {
+            "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", // Swagger UI and the OpenAPI JSON it reads
+            "/error" // Spring's error page, so real errors aren't hidden behind a 401
+    };
 
     /** Hashes and checks passwords. A bean, so AuthService (and tests) get it injected. */
     @Bean
@@ -25,25 +46,74 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    private static final String[] PUBLIC_PATHS = {
-            "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", // Swagger UI and the OpenAPI JSON it reads
-            "/error" // Spring's error page, so real errors aren't hidden behind a 401
-    };
-
+    /** Signs tokens at login (JwtService). HS256: one shared secret both signs and checks. */
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    JwtEncoder jwtEncoder(AppProperties app) {
+        return NimbusJwtEncoder.withSecretKey(secretKey(app)).algorithm(MacAlgorithm.HS256).build();
+    }
+
+    /** Checks the tokens that come back: the signature must match and "exp" must not have passed. */
+    @Bean
+    JwtDecoder jwtDecoder(AppProperties app) {
+        return NimbusJwtDecoder.withSecretKey(secretKey(app)).macAlgorithm(MacAlgorithm.HS256).build();
+    }
+
+    private static SecretKey secretKey(AppProperties app) {
+        return new SecretKeySpec(app.jwt().secret().getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+    }
+
+    /**
+     * @param errorResolver Spring MVC's exception handling, which calls our GlobalExceptionHandler.
+     *                      Security errors happen in filters, before any controller, so we pass them
+     *                      on by hand: that way 401 and 403 use the same ProblemDetail format as the rest.
+     */
+    @Bean
+    SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errorResolver)
+            throws Exception {
+
+        // 401: no token, or a broken, forged or expired one.
+        AuthenticationEntryPoint unauthorized = (request, response, exception) -> {
+            // Adds the standard "WWW-Authenticate: Bearer ..." header, which says why the token was refused.
+            new BearerTokenAuthenticationEntryPoint().commence(request, response, exception);
+            errorResolver.resolveException(request, response, null, exception);
+        };
+        // 403: a valid token, but the wrong role.
+        AccessDeniedHandler forbidden = (request, response, exception) ->
+                errorResolver.resolveException(request, response, null, exception);
+
         http
-                // Tokens will travel in a header, not a cookie, so CSRF protection isn't needed.
+                // Tokens travel in a header, not a cookie, so CSRF protection isn't needed.
                 .csrf(AbstractHttpConfigurer::disable)
-                // No server-side session: every request must prove who it is on its own.
+                // No server-side session: every request proves who it is with its token.
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                // The rules are checked top to bottom; the first one that matches the request wins.
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/**").permitAll() // register, login, ...
+                        .requestMatchers("/api/v1/users/me/**").hasRole(Role.USER.name())
+                        .requestMatchers("/api/v1/companies/me/**").hasRole(Role.COMPANY.name())
                         .anyRequest().authenticated())
-                // Answer "401 Unauthorized" instead of showing a login page: this is a JSON API.
+                // Read "Authorization: Bearer <jwt>" on every request and log the caller in for that request.
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(rolesFromToken()))
+                        .authenticationEntryPoint(unauthorized))
                 .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
+                        .authenticationEntryPoint(unauthorized)
+                        .accessDeniedHandler(forbidden));
         return http.build();
+    }
+
+    /**
+     * Turns the token's claim "role": "USER" into the authority "ROLE_USER", which is what
+     * hasRole("USER") above looks for.
+     */
+    private static JwtAuthenticationConverter rolesFromToken() {
+        JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
+        roles.setAuthoritiesClaimName(JwtService.ROLE_CLAIM);
+        roles.setAuthorityPrefix("ROLE_");
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(roles);
+        return converter;
     }
 }

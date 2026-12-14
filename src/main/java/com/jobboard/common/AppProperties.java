@@ -1,8 +1,13 @@
 package com.jobboard.common;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
+
+import java.time.Duration;
 
 /**
  * Our own settings from the "app:" section of application*.yaml, as one type-safe object:
@@ -13,8 +18,16 @@ import org.springframework.validation.annotation.Validated;
  *
  * @param frontendUrl where the web frontend runs; links in emails point there
  * @param mailFrom    the sender of every email
+ * @param jwt         the login tokens ({@code app.jwt.*})
  */
 @Validated
 @ConfigurationProperties("app")
-public record AppProperties(@NotBlank String frontendUrl, @NotBlank String mailFrom) {
+public record AppProperties(@NotBlank String frontendUrl, @NotBlank String mailFrom, @Valid @NotNull Jwt jwt) {
+
+    /**
+     * @param secret   signs the tokens. HS256 needs at least 256 bits, so at least 32 characters.
+     * @param validFor how long a token works, e.g. "1h"; Spring turns that text into a Duration
+     */
+    public record Jwt(@NotBlank @Size(min = 32) String secret, @NotNull Duration validFor) {
+    }
 }

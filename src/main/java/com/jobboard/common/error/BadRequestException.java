@@ -1,12 +1,11 @@
 package com.jobboard.common.error;
 
-/**
- * Thrown by services when a request is well-formed but can't be carried out, e.g. an expired
- * email link. {@link GlobalExceptionHandler} turns it into "400 Bad Request".
- */
-public class BadRequestException extends RuntimeException {
+import org.springframework.http.HttpStatus;
+
+/** 400: the request is well-formed but can't be carried out, e.g. an expired email link. */
+public class BadRequestException extends ApiException {
 
     public BadRequestException(String message) {
-        super(message);
+        super(HttpStatus.BAD_REQUEST, message);
     }
 }

@@ -6,6 +6,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -22,7 +24,8 @@ import java.util.List;
  * </pre>
  * The standard's optional "type" field is left out, which means "a plain HTTP error".
  * The parent class, ResponseEntityExceptionHandler, already does this for Spring's own errors
- * (malformed JSON, unknown URL, wrong HTTP method, ...). We add our own exceptions below.
+ * (malformed JSON, unknown URL, wrong HTTP method, ...). We add our own exceptions and Spring
+ * Security's below.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
@@ -45,16 +48,26 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, body, headers, status, request);
     }
 
-    /** 400: the fields are fine, but the request can't be carried out, e.g. an expired link. */
-    @ExceptionHandler(BadRequestException.class)
-    ProblemDetail handleBadRequest(BadRequestException ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    /** Our own exceptions (NotFoundException, ConflictException, ...): each one carries its status. */
+    @ExceptionHandler(ApiException.class)
+    ProblemDetail handleApiException(ApiException ex) {
+        return ProblemDetail.forStatusAndDetail(ex.getStatus(), ex.getMessage());
     }
 
-    /** 409: our services found a clash, e.g. a duplicate email. */
-    @ExceptionHandler(ConflictException.class)
-    ProblemDetail handleConflict(ConflictException ex) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    /**
+     * 401 from Spring Security: no token, or one that is broken, forged or expired. These errors happen
+     * in the security filters, before any controller runs; SecurityConfig hands them over to us.
+     */
+    @ExceptionHandler(AuthenticationException.class)
+    ProblemDetail handleAuthentication(AuthenticationException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+                "Log in first, then send the token in the header 'Authorization: Bearer <token>'.");
+    }
+
+    /** 403 from Spring Security: the token is fine, but this account's role may not use this endpoint. */
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail handleAccessDenied(AccessDeniedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Your account can't use this endpoint.");
     }
 
     /**
