@@ -48,7 +48,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>
  * Emails go to {@link RecordingMailSender} instead of a mail server.
  */
-@SpringBootTest(properties = "app.storage.root=" + ApiTestBase.UPLOADS)
+@SpringBootTest(properties = {
+        "app.storage.root=" + ApiTestBase.UPLOADS,
+        // Lets tests count SQL statements (see JobSearchQueryCountTests); the second line keeps the
+        // statistics out of the log.
+        "spring.jpa.properties.hibernate.generate_statistics=true",
+        "logging.level.org.hibernate.engine.internal.StatisticalLoggingSessionEventListener=WARN"})
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, RecordingMailSender.class})
 public abstract class ApiTestBase {
