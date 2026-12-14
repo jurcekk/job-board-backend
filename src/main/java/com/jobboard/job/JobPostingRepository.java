@@ -1,6 +1,7 @@
 package com.jobboard.job;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -8,7 +9,11 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
-public interface JobPostingRepository extends JpaRepository<JobPosting, Long> {
+/**
+ * JpaSpecificationExecutor adds findAll(Specification, Pageable): queries put together at runtime from
+ * small pieces (see JobSpecs), for searches where any combination of filters can be used.
+ */
+public interface JobPostingRepository extends JpaRepository<JobPosting, Long>, JpaSpecificationExecutor<JobPosting> {
 
     /**
      * A job everyone may see: published, not deleted, not expired. Written in JPQL, which talks about

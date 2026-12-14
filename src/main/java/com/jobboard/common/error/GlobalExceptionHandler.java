@@ -30,14 +30,17 @@ import java.util.List;
 @RestControllerAdvice
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-    /** 400: the request body broke a validation rule (@NotBlank, @Email, ...). Lists every invalid field. */
+    /** 400: the request body or query parameters broke a rule (@NotBlank, @Email, ...). Lists every invalid field. */
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
                                                                   HttpHeaders headers,
                                                                   HttpStatusCode status,
                                                                   WebRequest request) {
         List<FieldErrorDetail> errors = ex.getBindingResult().getFieldErrors().stream()
-                .map(error -> new FieldErrorDetail(error.getField(), error.getDefaultMessage()))
+                // A binding failure is a value that couldn't even be converted ("workMode=MOON",
+                // "page=abc"); its default message is a long Java exception text.
+                .map(error -> new FieldErrorDetail(error.getField(),
+                        error.isBindingFailure() ? "has an invalid value" : error.getDefaultMessage()))
                 .sorted(Comparator.comparing(FieldErrorDetail::field))
                 .toList();
 

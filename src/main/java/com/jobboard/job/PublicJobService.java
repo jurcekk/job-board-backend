@@ -1,7 +1,12 @@
 package com.jobboard.job;
 
+import com.jobboard.common.PageResponse;
+import com.jobboard.common.error.BadRequestException;
 import com.jobboard.common.error.NotFoundException;
 import com.jobboard.company.CompanyRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +44,20 @@ public class PublicJobService {
                         : jobs.findByIdAndCompanyAccountIdAndDeletedAtIsNull(jobId, viewerAccountId))
                 .map(JobPostingResponse::of)
                 .orElseThrow(() -> new NotFoundException("Job not found."));
+    }
+
+    /** GET /jobs: every filter optional, all combined; newest first unless sorted by salary. */
+    @Transactional(readOnly = true)
+    public PageResponse<JobSummary> search(JobSearchRequest filters) {
+        if (filters.minSalary() != null && filters.salaryPeriod() == null) {
+            throw new BadRequestException("Send salaryPeriod (HOUR, MONTH or YEAR) together with minSalary.");
+        }
+        Pageable pageable = PageRequest.of(
+                filters.page() == null ? 0 : filters.page(),
+                filters.size() == null ? JobSearchRequest.DEFAULT_SIZE : filters.size(),
+                (filters.sort() == null ? JobSort.NEWEST : filters.sort()).sort());
+        Page<JobPosting> page = jobs.findAll(JobSpecs.matching(filters, LocalDate.now(clock)), pageable);
+        return PageResponse.of(page, JobSummary::of);
     }
 
     @Transactional(readOnly = true)

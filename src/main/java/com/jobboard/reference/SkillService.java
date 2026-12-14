@@ -33,7 +33,7 @@ public class SkillService {
     }
 
     /** "  Spring   Boot " → "Spring Boot". */
-    static String normalize(String name) {
+    public static String normalize(String name) {
         return name.strip().replaceAll("\\s+", " ");
     }
 }

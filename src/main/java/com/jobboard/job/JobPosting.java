@@ -19,6 +19,7 @@ import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -63,6 +64,13 @@ public class JobPosting {
 
     @Embedded
     private Salary salary;
+
+    /**
+     * Computed by MySQL from the salary (see V8), so salaries per hour, month and year can be compared.
+     * Read-only for Hibernate: never sent in INSERT or UPDATE. Only used in search queries.
+     */
+    @Column(insertable = false, updatable = false)
+    private BigDecimal salaryMaxPerYear;
 
     private String city;
 

@@ -1,8 +1,11 @@
 package com.jobboard.job;
 
+import com.jobboard.common.PageResponse;
+import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,6 +21,12 @@ public class PublicJobController {
 
     public PublicJobController(PublicJobService jobService) {
         this.jobService = jobService;
+    }
+
+    /** Public job search. The filters arrive as query parameters, collected into one record. */
+    @GetMapping("/jobs")
+    public PageResponse<JobSummary> search(@Valid @ModelAttribute JobSearchRequest filters) {
+        return jobService.search(filters);
     }
 
     /**
