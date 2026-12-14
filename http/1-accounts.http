@@ -1,0 +1,80 @@
+# Requests to try the API from IntelliJ: open a file, pick the "dev" environment at the top, press ▶ next to
+# a request. Start the app first (./mvnw spring-boot:run). Run the files in order, 1 to 6: each one saves
+# tokens and ids (client.global.set) that the next ones use.
+#
+# The sample accounts come from DevDataSeeder. This file also creates a new user, Nina; 6-delete-account.http
+# deletes her again.
+
+### Log in as the sample company
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"email": "hr@northwind.example", "password": "dev-password"}
+
+> {% client.global.set("companyToken", response.body.accessToken); %}
+
+### Log in as the sample job seeker (public profile)
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"email": "anna@jobseeker.example", "password": "dev-password"}
+
+> {% client.global.set("annaToken", response.body.accessToken); %}
+
+### Register a new job seeker. The verification email goes to Mailpit: http://localhost:8025
+POST {{baseUrl}}/auth/register/user
+Content-Type: application/json
+
+{"email": "nina@example.com", "password": "nina-password", "firstName": "Nina", "lastName": "Kranjc"}
+
+### Logging in before verifying: 403
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"email": "nina@example.com", "password": "nina-password"}
+
+### Read the link in the newest email, like clicking it
+GET {{mailpit}}/message/latest
+
+> {% client.global.set("emailToken", response.body.Text.match(/token=([A-Za-z0-9_-]+)/)[1]); %}
+
+### Verify the email address
+POST {{baseUrl}}/auth/verify-email
+Content-Type: application/json
+
+{"token": "{{emailToken}}"}
+
+### Log in as Nina
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{"email": "nina@example.com", "password": "nina-password"}
+
+> {% client.global.set("ninaToken", response.body.accessToken); %}
+
+### Forgot the password: a reset link goes to Mailpit
+POST {{baseUrl}}/auth/forgot-password
+Content-Type: application/json
+
+{"email": "nina@example.com"}
+
+### Read the reset link
+GET {{mailpit}}/message/latest
+
+> {% client.global.set("emailToken", response.body.Text.match(/token=([A-Za-z0-9_-]+)/)[1]); %}
+
+### Choose a new password with it
+POST {{baseUrl}}/auth/reset-password
+Content-Type: application/json
+
+{"token": "{{emailToken}}", "newPassword": "nina-new-password"}
+
+### Change it back while logged in (the token from before still works for up to an hour)
+PUT {{baseUrl}}/account/password
+Authorization: Bearer {{ninaToken}}
+Content-Type: application/json
+
+{"currentPassword": "nina-new-password", "newPassword": "nina-password"}
+
+### Without a token: 401
+GET {{baseUrl}}/users/me

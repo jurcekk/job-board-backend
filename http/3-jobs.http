@@ -1,0 +1,68 @@
+# Job postings and the public search. Run 1-accounts.http and 2-profiles.http first.
+
+### Categories (public). Also works out an expiration date 30 days from today for the job below.
+GET {{baseUrl}}/categories
+
+> {%
+    client.global.set("categoryId", response.body[0].id);
+    const date = new Date();
+    date.setDate(date.getDate() + 30);
+    client.global.set("expirationDate", date.toISOString().slice(0, 10));
+%}
+
+### Create a job: it starts as a DRAFT
+POST {{baseUrl}}/jobs
+Authorization: Bearer {{companyToken}}
+Content-Type: application/json
+
+{
+  "title": "Frontend Developer (React)",
+  "description": "## About the job\nBuild the screens our customers use every day.",
+  "workMode": "HYBRID",
+  "employmentType": "FULL_TIME",
+  "experienceLevel": "MID",
+  "categoryId": {{categoryId}},
+  "skills": ["TypeScript", "React"],
+  "salary": {"min": 3500, "max": 5000, "currency": "EUR", "period": "MONTH"},
+  "city": "Vienna",
+  "country": "AT",
+  "expirationDate": "{{expirationDate}}"
+}
+
+> {% client.global.set("jobId", response.body.id); %}
+
+### Publish it
+POST {{baseUrl}}/jobs/{{jobId}}/publish
+Authorization: Bearer {{companyToken}}
+
+### The company's own jobs, drafts included
+GET {{baseUrl}}/companies/me/jobs
+Authorization: Bearer {{companyToken}}
+
+### The public job page (no token)
+GET {{baseUrl}}/jobs/{{jobId}}
+
+### Search (no token): every filter is optional
+GET {{baseUrl}}/jobs?q=react&country=AT&workMode=HYBRID&skills=typescript&page=0&size=10
+
+### Search by yearly salary, best paid first (a monthly 5,000 counts as 60,000 a year)
+GET {{baseUrl}}/jobs?minSalary=50000&salaryPeriod=YEAR&sort=SALARY
+
+### More than 60 days ahead: 400
+POST {{baseUrl}}/jobs
+Authorization: Bearer {{companyToken}}
+Content-Type: application/json
+
+{
+  "title": "Too far ahead", "description": "x", "workMode": "REMOTE", "employmentType": "CONTRACT",
+  "experienceLevel": "SENIOR", "categoryId": {{categoryId}}, "skills": [],
+  "salary": {"min": 50, "max": 80, "currency": "EUR", "period": "HOUR"},
+  "country": "DE", "expirationDate": "2099-01-01"
+}
+
+### A job seeker can't create jobs: 403
+POST {{baseUrl}}/jobs
+Authorization: Bearer {{ninaToken}}
+Content-Type: application/json
+
+{}

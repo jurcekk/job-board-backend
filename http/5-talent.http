@@ -1,0 +1,39 @@
+# The anonymous talent search and invitations. Run files 1 to 3 first.
+
+### Companies search public profiles: no names, emails, phones or CVs in the answer
+GET {{baseUrl}}/talent?skills=java&country=SI
+Authorization: Bearer {{companyToken}}
+
+> {% client.global.set("publicId", response.body.content[0].publicId); %}
+
+### One profile: experience and education, still anonymous
+GET {{baseUrl}}/talent/{{publicId}}
+Authorization: Bearer {{companyToken}}
+
+### Invite the candidate to apply (an email goes to Mailpit). At most 20 a day; never twice for the same job.
+POST {{baseUrl}}/talent/{{publicId}}/invitations
+Authorization: Bearer {{companyToken}}
+Content-Type: application/json
+
+{"jobId": {{jobId}}, "message": "We liked your profile. Would you like to apply?"}
+
+> {% client.global.set("invitationId", response.body.id); %}
+
+### The same again: 409
+POST {{baseUrl}}/talent/{{publicId}}/invitations
+Authorization: Bearer {{companyToken}}
+Content-Type: application/json
+
+{"jobId": {{jobId}}}
+
+### The candidate (the sample user Anna, the only Java profile in Slovenia) sees the invitation
+GET {{baseUrl}}/users/me/invitations
+Authorization: Bearer {{annaToken}}
+
+### ... and declines. The company only sees "DECLINED", never who.
+POST {{baseUrl}}/users/me/invitations/{{invitationId}}/decline
+Authorization: Bearer {{annaToken}}
+
+### The company's sent invitations
+GET {{baseUrl}}/companies/me/invitations
+Authorization: Bearer {{companyToken}}

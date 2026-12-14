@@ -1,0 +1,49 @@
+# Applying and reviewing. Run files 1 to 3 first (Nina needs a CV, and the job must be published).
+
+### Nina saves the job for later
+PUT {{baseUrl}}/users/me/saved-jobs/{{jobId}}
+Authorization: Bearer {{ninaToken}}
+
+###
+GET {{baseUrl}}/users/me/saved-jobs
+Authorization: Bearer {{ninaToken}}
+
+### Nina applies (the cover letter is optional)
+POST {{baseUrl}}/jobs/{{jobId}}/applications
+Authorization: Bearer {{ninaToken}}
+Content-Type: application/json
+
+{"coverLetter": "I'd love to build your customer screens."}
+
+> {% client.global.set("applicationId", response.body.id); %}
+
+### Applying twice: 409
+POST {{baseUrl}}/jobs/{{jobId}}/applications
+Authorization: Bearer {{ninaToken}}
+
+### The company's list of applicants for the job
+GET {{baseUrl}}/jobs/{{jobId}}/applications
+Authorization: Bearer {{companyToken}}
+
+### Opening an application marks it REVIEWED (applications aren't anonymous: name, email, phone)
+GET {{baseUrl}}/applications/{{applicationId}}
+Authorization: Bearer {{companyToken}}
+
+### The CV that came with it
+GET {{baseUrl}}/applications/{{applicationId}}/cv
+Authorization: Bearer {{companyToken}}
+
+### Decide: ACCEPTED or REJECTED (can be switched later)
+PATCH {{baseUrl}}/applications/{{applicationId}}/status
+Authorization: Bearer {{companyToken}}
+Content-Type: application/json
+
+{"status": "ACCEPTED"}
+
+### Nina sees the decision
+GET {{baseUrl}}/users/me/applications
+Authorization: Bearer {{ninaToken}}
+
+### Withdraw (applying again later brings the same application back)
+POST {{baseUrl}}/applications/{{applicationId}}/withdraw
+Authorization: Bearer {{ninaToken}}

@@ -1,0 +1,88 @@
+# Profiles, CVs and logos. Run 1-accounts.http first.
+
+### Nina's profile
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{ninaToken}}
+
+### Fill it in and make it public (companies can then find it, anonymously, in the talent search)
+PUT {{baseUrl}}/users/me
+Authorization: Bearer {{ninaToken}}
+Content-Type: application/json
+
+{
+  "firstName": "Nina",
+  "lastName": "Kranjc",
+  "headline": "Frontend developer",
+  "bio": "Five years of TypeScript and accessible UIs.",
+  "phone": "+386 41 555 123",
+  "city": "Maribor",
+  "country": "SI",
+  "profilePublic": true
+}
+
+### Skills (created on first use, matched without regard to case)
+PUT {{baseUrl}}/users/me/skills
+Authorization: Bearer {{ninaToken}}
+Content-Type: application/json
+
+{"skills": ["TypeScript", "React", "Accessibility"]}
+
+### Add work experience
+POST {{baseUrl}}/users/me/experiences
+Authorization: Bearer {{ninaToken}}
+Content-Type: application/json
+
+{"jobTitle": "Frontend Developer", "companyName": "Pixel d.o.o.", "startDate": "2020-03-01",
+ "description": "Built the customer portal."}
+
+### Add education
+POST {{baseUrl}}/users/me/educations
+Authorization: Bearer {{ninaToken}}
+Content-Type: application/json
+
+{"school": "University of Maribor", "degree": "BSc", "fieldOfStudy": "Computer Science",
+ "startDate": "2015-10-01", "endDate": "2019-07-15"}
+
+### Upload a CV (PDF, at most 5 MB)
+PUT {{baseUrl}}/users/me/cv
+Authorization: Bearer {{ninaToken}}
+Content-Type: multipart/form-data; boundary=cv-upload
+
+--cv-upload
+Content-Disposition: form-data; name="file"; filename="nina-kranjc-cv.pdf"
+Content-Type: application/pdf
+
+< ./sample-cv.pdf
+--cv-upload--
+
+### Download it again
+GET {{baseUrl}}/users/me/cv
+Authorization: Bearer {{ninaToken}}
+
+### The sample company's profile
+GET {{baseUrl}}/companies/me
+Authorization: Bearer {{companyToken}}
+
+> {% client.global.set("companyId", response.body.id); %}
+
+### Upload a logo (PNG, JPEG or WebP, at most 2 MB)
+PUT {{baseUrl}}/companies/me/logo
+Authorization: Bearer {{companyToken}}
+Content-Type: multipart/form-data; boundary=logo-upload
+
+--logo-upload
+Content-Disposition: form-data; name="file"; filename="northwind.png"
+Content-Type: image/png
+
+< ./sample-logo.png
+--logo-upload--
+
+### The public company page and logo (no token)
+GET {{baseUrl}}/companies/{{companyId}}
+
+###
+GET {{baseUrl}}/companies/{{companyId}}/logo
+
+### Remove the logo again
+DELETE {{baseUrl}}/companies/me/logo
+Authorization: Bearer {{companyToken}}

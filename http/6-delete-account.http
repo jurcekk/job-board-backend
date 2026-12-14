@@ -1,0 +1,20 @@
+# Deleting an account. This really deletes: Nina's profile, applications, invitations, saved jobs and
+# CV files are gone afterwards. Deleting a company (not done here) hides it and its jobs instead.
+
+### Wrong password: 400, nothing happens
+DELETE {{baseUrl}}/account
+Authorization: Bearer {{ninaToken}}
+Content-Type: application/json
+
+{"password": "not-my-password"}
+
+### Delete Nina's account
+DELETE {{baseUrl}}/account
+Authorization: Bearer {{ninaToken}}
+Content-Type: application/json
+
+{"password": "nina-password"}
+
+### Her token stops working at once: 401
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{ninaToken}}
