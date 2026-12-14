@@ -1,6 +1,7 @@
 package com.jobboard;
 
 import com.jayway.jsonpath.JsonPath;
+import com.jobboard.common.MarketTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,6 +17,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.util.FileSystemUtils;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -24,8 +26,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -211,5 +216,55 @@ public abstract class ApiTestBase {
         registerCompany(email);
         verifyEmail(email);
         return accessTokenFor(email);
+    }
+
+    // --- Jobs ---------------------------------------------------------------------------------------------
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    /** "Today" as the app sees it: in Brussels, whatever this computer's time zone is. */
+    protected static LocalDate today() {
+        return LocalDate.now(MarketTime.ZONE);
+    }
+
+    /**
+     * A complete, valid job as a map, so a test can change or remove single fields before sending it:
+     * {@code job.put("city", null)}.
+     */
+    protected Map<String, Object> jobFields() {
+        Map<String, Object> salary = new LinkedHashMap<>();
+        salary.put("min", 3000);
+        salary.put("max", 4500);
+        salary.put("currency", "EUR");
+        salary.put("period", "MONTH");
+        Map<String, Object> job = new LinkedHashMap<>();
+        job.put("title", "Java Developer");
+        job.put("description", "## About the job\nWe build **APIs**.");
+        job.put("workMode", "HYBRID");
+        job.put("employmentType", "FULL_TIME");
+        job.put("experienceLevel", "MID");
+        job.put("categoryId", categoryId("Software Development"));
+        job.put("skills", List.of("Java", "Spring Boot"));
+        job.put("salary", salary);
+        job.put("city", "Berlin");
+        job.put("country", "DE");
+        job.put("expirationDate", today().plusDays(30).toString());
+        return job;
+    }
+
+    protected Long categoryId(String name) {
+        return jdbc.queryForObject("SELECT id FROM categories WHERE name = ?", Long.class, name);
+    }
+
+    protected static String toJson(Object value) {
+        return JSON.writeValueAsString(value);
+    }
+
+    /** Creates a draft job and returns its id. */
+    protected Long createJob(String companyToken, Map<String, Object> fields) {
+        MvcTestResult result = postJsonWithToken("/api/v1/jobs", companyToken, toJson(fields)).exchange();
+        assertThat(result).hasStatus(HttpStatus.CREATED);
+        Number id = jsonValue(result, "$.id");
+        return id.longValue();
     }
 }

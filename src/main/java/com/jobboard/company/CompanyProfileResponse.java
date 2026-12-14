@@ -21,10 +21,6 @@ public record CompanyProfileResponse(Long id, String email, String name, String 
                 company.getCompanySize(),
                 company.getCity(),
                 company.getCountry(),
-                logoUrl(company));
-    }
-
-    static String logoUrl(Company company) {
-        return company.getLogo() == null ? null : "/api/v1/companies/" + company.getAccountId() + "/logo";
+                CompanySummary.logoUrl(company));
     }
 }
