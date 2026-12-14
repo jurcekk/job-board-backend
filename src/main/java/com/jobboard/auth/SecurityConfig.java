@@ -107,6 +107,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/jobs/*/publish", "/api/v1/jobs/*/close")
                         .hasRole(Role.COMPANY.name())
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/jobs/*").hasRole(Role.COMPANY.name())
+                        // Applications: users apply and withdraw.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/jobs/*/applications",
+                                "/api/v1/applications/*/withdraw").hasRole(Role.USER.name())
                         .anyRequest().authenticated())
                 // Read "Authorization: Bearer <jwt>" on every request and log the caller in for that request.
                 .oauth2ResourceServer(oauth2 -> oauth2

@@ -16,20 +16,19 @@ public class UserCvService {
 
     private final UserRepository users;
     private final FileService files;
+    private final CvUsage cvUsage;
 
-    public UserCvService(UserRepository users, FileService files) {
+    public UserCvService(UserRepository users, FileService files, CvUsage cvUsage) {
         this.users = users;
         this.files = files;
+        this.cvUsage = cvUsage;
     }
 
     @Transactional
     public FileInfo upload(Long accountId, MultipartFile upload) {
         User user = find(accountId);
         StoredFile cv = files.store(accountId, upload, FileKind.CV);
-        StoredFile old = user.replaceCv(cv);
-        if (old != null) {
-            files.delete(old);
-        }
+        deleteIfUnused(user.replaceCv(cv));
         return FileInfo.of(cv);
     }
 
@@ -45,8 +44,16 @@ public class UserCvService {
     /** Deleting a CV that isn't there is fine: the result is the same, "no CV". */
     @Transactional
     public void delete(Long accountId) {
-        StoredFile old = find(accountId).replaceCv(null);
-        if (old != null) {
+        deleteIfUnused(find(accountId).replaceCv(null));
+    }
+
+    /**
+     * Deletes a CV that is no longer the current one, unless an application still uses it: the company
+     * must keep receiving the CV the user applied with. Such a file is deleted with the account.
+     */
+    @Transactional
+    public void deleteIfUnused(StoredFile old) {
+        if (old != null && !cvUsage.isInUse(old)) {
             files.delete(old);
         }
     }

@@ -267,6 +267,15 @@ public abstract class ApiTestBase {
         return JSON.writeValueAsString(value);
     }
 
+    /** The smallest file that passes as a PDF: it starts with the PDF "magic number". */
+    protected static final byte[] SAMPLE_PDF = "%PDF-1.7\n% test\n".getBytes(StandardCharsets.US_ASCII);
+
+    /** Uploads a CV for a logged-in user. */
+    protected void uploadCv(String userToken, String filename) {
+        assertThat(uploadWithToken("/api/v1/users/me/cv", userToken,
+                new MockMultipartFile("file", filename, "application/pdf", SAMPLE_PDF))).hasStatus(HttpStatus.OK);
+    }
+
     /** Fills in what a company needs before it can publish jobs: a country and a description. */
     protected void completeCompanyProfile(String companyToken) {
         assertThat(putJsonWithToken("/api/v1/companies/me", companyToken, """
