@@ -1,6 +1,7 @@
 package com.jobboard.user;
 
 import com.jobboard.auth.Account;
+import com.jobboard.file.StoredFile;
 import com.jobboard.reference.Skill;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -9,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
@@ -70,6 +72,14 @@ public class User {
             inverseJoinColumns = @JoinColumn(name = "skill_id"))
     private Set<Skill> skills = new HashSet<>();
 
+    /**
+     * The current CV. Many-to-one rather than one-to-one: from M6 on, applications point to the same file,
+     * so one file can be referenced from several places.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cv_file_id")
+    private StoredFile cv;
+
     protected User() {
     }
 
@@ -97,6 +107,17 @@ public class User {
     public void replaceSkills(Collection<Skill> newSkills) {
         skills.clear();
         skills.addAll(newSkills);
+    }
+
+    /** Sets the new CV (or null to remove it) and returns the one it replaces, or null. */
+    public StoredFile replaceCv(StoredFile newCv) {
+        StoredFile old = cv;
+        cv = newCv;
+        return old;
+    }
+
+    public StoredFile getCv() {
+        return cv;
     }
 
     public Long getAccountId() {

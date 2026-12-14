@@ -12,16 +12,23 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.util.FileSystemUtils;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,10 +43,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>
  * Emails go to {@link RecordingMailSender} instead of a mail server.
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.storage.root=" + ApiTestBase.UPLOADS)
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, RecordingMailSender.class})
 public abstract class ApiTestBase {
+
+    /** Uploaded files go here during tests (inside target/, so "mvn clean" removes them). */
+    protected static final String UPLOADS = "target/test-uploads";
 
     /** The password of every account the helpers below create. */
     protected static final String PASSWORD = "correct-horse";
@@ -59,6 +69,21 @@ public abstract class ApiTestBase {
     @BeforeEach
     void forgetSentEmails() {
         mail.reset();
+    }
+
+    @BeforeEach
+    void emptyTheUploadFolder() throws IOException {
+        FileSystemUtils.deleteRecursively(Path.of(UPLOADS));
+        Files.createDirectories(Path.of(UPLOADS));
+    }
+
+    /** The files currently in the upload folder. */
+    protected static List<Path> uploadedFiles() {
+        try (Stream<Path> files = Files.list(Path.of(UPLOADS))) {
+            return files.toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     @BeforeEach
@@ -104,6 +129,12 @@ public abstract class ApiTestBase {
     /** A DELETE request sent by a logged-in caller. */
     protected MockMvcTester.MockMvcRequestBuilder deleteWithToken(String uri, String accessToken) {
         return mvc.delete().uri(uri).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
+    }
+
+    /** A multipart PUT (a file upload, as an HTML form sends it), sent by a logged-in caller. */
+    protected MockMvcTester.MockMultipartMvcRequestBuilder uploadWithToken(String uri, String accessToken,
+                                                                         MockMultipartFile file) {
+        return mvc.put().uri(uri).multipart().file(file).header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken);
     }
 
     /** A PUT request with a JSON body, sent by a logged-in caller. */

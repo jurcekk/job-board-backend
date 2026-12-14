@@ -19,15 +19,21 @@ import java.time.Duration;
  * @param frontendUrl where the web frontend runs; links in emails point there
  * @param mailFrom    the sender of every email
  * @param jwt         the login tokens ({@code app.jwt.*})
+ * @param storage     where uploaded files go ({@code app.storage.*})
  */
 @Validated
 @ConfigurationProperties("app")
-public record AppProperties(@NotBlank String frontendUrl, @NotBlank String mailFrom, @Valid @NotNull Jwt jwt) {
+public record AppProperties(@NotBlank String frontendUrl, @NotBlank String mailFrom, @Valid @NotNull Jwt jwt,
+                            @Valid @NotNull Storage storage) {
 
     /**
      * @param secret   signs the tokens. HS256 needs at least 256 bits, so at least 32 characters.
      * @param validFor how long a token works, e.g. "1h"; Spring turns that text into a Duration
      */
     public record Jwt(@NotBlank @Size(min = 32) String secret, @NotNull Duration validFor) {
+    }
+
+    /** @param root the folder for uploaded files, e.g. "./uploads"; created at startup if missing */
+    public record Storage(@NotBlank String root) {
     }
 }

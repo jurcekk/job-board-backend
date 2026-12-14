@@ -7,6 +7,12 @@ spring:
     # Used only when no profile is chosen. Production will set SPRING_PROFILES_ACTIVE=prod.
     default: dev
 
+  servlet:
+    multipart:
+      # The largest upload we accept is a 5 MB CV. Bigger requests are refused (413) before our code runs.
+      max-file-size: 5MB
+      max-request-size: 6MB
+
   jpa:
     # Keep the database connection only for the service call, not for the whole web request.
     open-in-view: false
