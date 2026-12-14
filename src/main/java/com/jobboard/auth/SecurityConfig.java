@@ -97,6 +97,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, PUBLIC_LISTS).permitAll()
                         .requestMatchers("/api/v1/users/me/**").hasRole(Role.USER.name())
                         .requestMatchers("/api/v1/companies/me/**").hasRole(Role.COMPANY.name())
+                        // After the /me rule, so "me" never counts as a public company id.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/companies/*/logo").permitAll()
                         .anyRequest().authenticated())
                 // Read "Authorization: Bearer <jwt>" on every request and log the caller in for that request.
                 .oauth2ResourceServer(oauth2 -> oauth2

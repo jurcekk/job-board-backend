@@ -1,6 +1,7 @@
 package com.jobboard.company;
 
 import com.jobboard.auth.Account;
+import com.jobboard.file.StoredFile;
 import com.jobboard.reference.Industry;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -49,6 +50,10 @@ public class Company {
     /** ISO code of an EU country, e.g. "DE". */
     private String country;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "logo_file_id")
+    private StoredFile logo;
+
     protected Company() {
     }
 
@@ -67,6 +72,17 @@ public class Company {
         this.companySize = companySize;
         this.city = city;
         this.country = country;
+    }
+
+    /** Sets the new logo (or null to remove it) and returns the one it replaces, or null. */
+    public StoredFile replaceLogo(StoredFile newLogo) {
+        StoredFile old = logo;
+        logo = newLogo;
+        return old;
+    }
+
+    public StoredFile getLogo() {
+        return logo;
     }
 
     public Long getAccountId() {
