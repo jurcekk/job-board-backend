@@ -97,8 +97,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, PUBLIC_LISTS).permitAll()
                         .requestMatchers("/api/v1/users/me/**").hasRole(Role.USER.name())
                         .requestMatchers("/api/v1/companies/me/**").hasRole(Role.COMPANY.name())
-                        // After the /me rule, so "me" never counts as a public company id.
-                        .requestMatchers(HttpMethod.GET, "/api/v1/companies/*/logo").permitAll()
+                        // Public reading. After the /me rule, so "me" never counts as a public company id.
+                        // "*" is exactly one path segment: /jobs/* doesn't match /jobs/1/applications.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/jobs/*", "/api/v1/companies/*",
+                                "/api/v1/companies/*/jobs", "/api/v1/companies/*/logo").permitAll()
                         // Creating and changing jobs: companies only. Which job is whose is checked in the service.
                         .requestMatchers(HttpMethod.POST, "/api/v1/jobs").hasRole(Role.COMPANY.name())
                         .requestMatchers(HttpMethod.PUT, "/api/v1/jobs/*").hasRole(Role.COMPANY.name())

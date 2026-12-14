@@ -25,6 +25,13 @@ public class CompanyService {
         return CompanyProfileResponse.from(find(accountId));
     }
 
+    /** Public: anyone can look at any company. */
+    @Transactional(readOnly = true)
+    public CompanyPageResponse getPage(Long companyId) {
+        return CompanyPageResponse.of(companies.findById(companyId)
+                .orElseThrow(() -> new NotFoundException("Company not found.")));
+    }
+
     @Transactional
     public CompanyProfileResponse updateProfile(Long accountId, UpdateCompanyProfileRequest request) {
         Company company = find(accountId);

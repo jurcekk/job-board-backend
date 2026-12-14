@@ -1,0 +1,36 @@
+package com.jobboard.job;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/** Public job pages: no token needed (see SecurityConfig). */
+@RestController
+@RequestMapping("/api/v1")
+public class PublicJobController {
+
+    private final PublicJobService jobService;
+
+    public PublicJobController(PublicJobService jobService) {
+        this.jobService = jobService;
+    }
+
+    /**
+     * The token is optional here: without one, jwt is null. With a valid one, a company also sees its own
+     * unpublished jobs. (A broken or expired token is still refused with 401, even on a public page.)
+     */
+    @GetMapping("/jobs/{id}")
+    public JobPostingResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        return jobService.get(id, jwt == null ? null : Long.valueOf(jwt.getSubject()));
+    }
+
+    @GetMapping("/companies/{id}/jobs")
+    public List<JobSummary> companyJobs(@PathVariable Long id) {
+        return jobService.listByCompany(id);
+    }
+}
