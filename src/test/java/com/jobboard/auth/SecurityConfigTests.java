@@ -1,23 +1,12 @@
 package com.jobboard.auth;
 
-import com.jobboard.TestcontainersConfiguration;
+import com.jobboard.ApiTestBase;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
-import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@Import(TestcontainersConfiguration.class)
-@SpringBootTest
-@AutoConfigureMockMvc
-class SecurityConfigTests {
-
-    @Autowired
-    private MockMvcTester mvc;
+class SecurityConfigTests extends ApiTestBase {
 
     @Test
     void apiDocsArePublic() {
