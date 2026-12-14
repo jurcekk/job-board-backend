@@ -1,11 +1,9 @@
 package com.jobboard.job;
 
+import com.jobboard.common.Like;
 import com.jobboard.common.Text;
-import com.jobboard.reference.Skill;
 import com.jobboard.reference.SkillService;
-import jakarta.persistence.criteria.Join;
-import jakarta.persistence.criteria.Root;
-import jakarta.persistence.criteria.Subquery;
+import com.jobboard.reference.SkillSpecs;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
@@ -19,9 +17,6 @@ import java.util.List;
  * were sent and joins them with AND, so 11 optional filters don't need 2^11 hand-written queries.
  */
 final class JobSpecs {
-
-    /** The escape character for LIKE patterns (see {@link #textContains}). */
-    private static final char ESCAPE = '!';
 
     private JobSpecs() {
     }
@@ -56,7 +51,8 @@ final class JobSpecs {
             specs.add((job, query, cb) -> cb.equal(job.get("company").get("accountId"), filters.companyId()));
         }
         if (filters.skills() != null) {
-            filters.skills().stream().map(SkillService::normalize).distinct().forEach(skill -> specs.add(hasSkill(skill)));
+            filters.skills().stream().map(SkillService::normalize).distinct()
+                    .forEach(skill -> specs.add(SkillSpecs.hasSkill(skill)));
         }
         if (filters.minSalary() != null) {
             specs.add(salaryAtLeast(filters.salaryPeriod().toYearly(filters.minSalary())));
@@ -73,31 +69,15 @@ final class JobSpecs {
     }
 
     /**
-     * {@code title LIKE '%word%' OR description LIKE '%word%'}. In LIKE, % and _ are wildcards, so a search
-     * for "100%" would match everything; escaping them (with !) makes them plain characters. The table's
+     * {@code title LIKE '%word%' OR description LIKE '%word%'}, with % and _ escaped (see Like). The table's
      * collation makes LIKE ignore case and accents. (A LIKE that starts with % can't use an index: fine
      * for thousands of jobs; a search engine comes after the MVP.)
      */
     static Specification<JobPosting> textContains(String text) {
-        String pattern = "%" + escapeLike(text) + "%";
+        String pattern = Like.contains(text);
         return (job, query, cb) -> cb.or(
-                cb.like(job.get("title"), pattern, ESCAPE),
-                cb.like(job.get("description"), pattern, ESCAPE));
-    }
-
-    /**
-     * {@code EXISTS (SELECT ... FROM job_posting_skills JOIN skills WHERE same job AND name = :skill)}.
-     * One such condition per skill means the job must have all of them. A subquery, not a join on the main
-     * query: a join would repeat each job once per matching skill.
-     */
-    static Specification<JobPosting> hasSkill(String skillName) {
-        return (job, query, cb) -> {
-            Subquery<Long> subquery = query.subquery(Long.class);
-            Root<JobPosting> sameJob = subquery.correlate(job);
-            Join<JobPosting, Skill> skill = sameJob.join("skills");
-            subquery.select(skill.get("id")).where(cb.equal(skill.get("name"), skillName));
-            return cb.exists(subquery);
-        };
+                cb.like(job.get("title"), pattern, Like.ESCAPE),
+                cb.like(job.get("description"), pattern, Like.ESCAPE));
     }
 
     static Specification<JobPosting> salaryAtLeast(BigDecimal yearly) {
@@ -106,9 +86,5 @@ final class JobSpecs {
 
     private static Specification<JobPosting> equal(String attribute, Object value) {
         return (job, query, cb) -> cb.equal(job.get(attribute), value);
-    }
-
-    static String escapeLike(String text) {
-        return text.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 }

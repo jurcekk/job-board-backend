@@ -14,6 +14,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -66,6 +67,12 @@ public class User {
      * Many-to-many through the join table user_skills. A Set, not a List: a skill is either there or
      * not, and Hibernate handles Sets more efficiently for many-to-many. LAZY is the default here.
      */
+    /**
+     * @BatchSize: when a list of users shows their skills, Hibernate loads the skills of up to 50 users
+     * with one query (WHERE user_id IN (...)) instead of one query per user. For a collection this is the
+     * way to avoid N+1 with paging; a JOIN would multiply the rows and break LIMIT.
+     */
+    @BatchSize(size = 50)
     @ManyToMany
     @JoinTable(name = "user_skills",
             joinColumns = @JoinColumn(name = "user_id"),

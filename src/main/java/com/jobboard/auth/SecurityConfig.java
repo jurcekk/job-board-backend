@@ -115,6 +115,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/jobs/*/applications", "/api/v1/applications/*")
                         .hasRole(Role.COMPANY.name())
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/applications/*/status").hasRole(Role.COMPANY.name())
+                        .requestMatchers("/api/v1/talent/**").hasRole(Role.COMPANY.name())
                         .anyRequest().authenticated())
                 // Read "Authorization: Bearer <jwt>" on every request and log the caller in for that request.
                 .oauth2ResourceServer(oauth2 -> oauth2
