@@ -9,6 +9,7 @@ import com.jobboard.job.JobPostingRepository;
 import com.jobboard.user.User;
 import com.jobboard.user.UserCvService;
 import com.jobboard.user.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,14 +26,17 @@ public class UserApplicationService {
     private final JobPostingRepository jobs;
     private final UserRepository users;
     private final UserCvService cvService;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public UserApplicationService(JobApplicationRepository applications, JobPostingRepository jobs,
-                                  UserRepository users, UserCvService cvService, Clock clock) {
+                                  UserRepository users, UserCvService cvService, ApplicationEventPublisher events,
+                                  Clock clock) {
         this.applications = applications;
         this.jobs = jobs;
         this.users = users;
         this.cvService = cvService;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -65,6 +69,9 @@ public class UserApplicationService {
                 cvService.deleteIfUnused(previousCv);
             }
         }
+        // Whoever cares can react, inside this transaction (talent invitations become APPLIED). An event
+        // keeps this package from depending on theirs.
+        events.publishEvent(new ApplicationSubmitted(jobId, userId, now));
         return MyApplicationResponse.of(application);
     }
 

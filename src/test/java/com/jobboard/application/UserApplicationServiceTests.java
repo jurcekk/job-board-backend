@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -45,6 +46,7 @@ class UserApplicationServiceTests {
     @Mock private JobPostingRepository jobs;
     @Mock private UserRepository users;
     @Mock private UserCvService cvService;
+    @Mock private ApplicationEventPublisher events;
 
     private final User user = mock(User.class);
     private final JobPosting job = mock(JobPosting.class);
@@ -55,7 +57,7 @@ class UserApplicationServiceTests {
     @BeforeEach
     void setUp() {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        service = new UserApplicationService(applications, jobs, users, cvService, clock);
+        service = new UserApplicationService(applications, jobs, users, cvService, events, clock);
         when(jobs.findPublic(JOB_ID, LocalDate.of(2026, 3, 1))).thenReturn(Optional.of(job));
         when(users.findById(USER_ID)).thenReturn(Optional.of(user));
     }
