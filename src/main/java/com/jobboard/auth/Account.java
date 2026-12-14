@@ -42,6 +42,8 @@ public class Account {
 
     private Instant updatedAt;
 
+    private Instant deletedAt;
+
     /** For JPA only: it creates objects with an empty constructor, then fills the fields. */
     protected Account() {
     }
@@ -73,6 +75,22 @@ public class Account {
 
     public void changePasswordHash(String newPasswordHash) {
         this.passwordHash = newPasswordHash;
+    }
+
+    /**
+     * Closes the account for good but keeps the row (companies: their jobs and applications point to it).
+     * The placeholder has no "@": every request that takes an email checks it is a valid address, so
+     * nobody can register it or ask for a reset link to it, and the real address is free to register again.
+     * Without a password hash no password matches.
+     */
+    public void markDeleted(Instant now) {
+        email = "deleted-" + id;
+        passwordHash = null;
+        deletedAt = now;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
     }
 
     public Long getId() {

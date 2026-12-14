@@ -11,7 +11,13 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
@@ -55,10 +61,22 @@ public class SecurityConfig {
         return NimbusJwtEncoder.withSecretKey(secretKey(app)).algorithm(MacAlgorithm.HS256).build();
     }
 
-    /** Checks the tokens that come back: the signature must match and "exp" must not have passed. */
+    /**
+     * Checks the tokens that come back: the signature must match, "exp" must not have passed, and the
+     * account must still exist. A JWT can't be cancelled once issued, so without that last check a deleted
+     * company could keep posting jobs for up to an hour. It costs one lookup by primary key per request.
+     */
     @Bean
-    JwtDecoder jwtDecoder(AppProperties app) {
-        return NimbusJwtDecoder.withSecretKey(secretKey(app)).macAlgorithm(MacAlgorithm.HS256).build();
+    JwtDecoder jwtDecoder(AppProperties app, AccountRepository accounts) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(secretKey(app)).macAlgorithm(MacAlgorithm.HS256).build();
+        OAuth2TokenValidator<Jwt> accountStillActive = jwt ->
+                accounts.existsByIdAndDeletedAtIsNull(Long.valueOf(jwt.getSubject()))
+                        ? OAuth2TokenValidatorResult.success()
+                        : OAuth2TokenValidatorResult.failure(
+                                new OAuth2Error("invalid_token", "The account has been deleted.", null));
+        // createDefault() checks "exp" (and "nbf"); setting our own validator replaces it, so we keep both.
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefault(), accountStillActive));
+        return decoder;
     }
 
     private static SecretKey secretKey(AppProperties app) {

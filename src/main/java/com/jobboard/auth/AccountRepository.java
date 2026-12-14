@@ -14,4 +14,7 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     Optional<Account> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    /** Can this account still use its tokens? See SecurityConfig.jwtDecoder. */
+    boolean existsByIdAndDeletedAtIsNull(Long id);
 }

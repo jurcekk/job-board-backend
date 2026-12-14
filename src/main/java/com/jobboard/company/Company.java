@@ -15,6 +15,8 @@ import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
+
 /**
  * A company's profile. Maps to {@code companies}; one per COMPANY account.
  */
@@ -54,6 +56,8 @@ public class Company {
     @JoinColumn(name = "logo_file_id")
     private StoredFile logo;
 
+    private Instant deletedAt;
+
     protected Company() {
     }
 
@@ -72,6 +76,16 @@ public class Company {
         this.companySize = companySize;
         this.city = city;
         this.country = country;
+    }
+
+    /** Hides the company everywhere. Returns its logo, which the caller deletes (or null). */
+    public StoredFile markDeleted(Instant now) {
+        deletedAt = now;
+        return replaceLogo(null);
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
     }
 
     /** Sets the new logo (or null to remove it) and returns the one it replaces, or null. */

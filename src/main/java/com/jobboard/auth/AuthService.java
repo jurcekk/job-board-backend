@@ -100,6 +100,7 @@ public class AuthService {
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
         Account account = accounts.findByEmail(normalizeEmail(request.email()))
+                .filter(candidate -> !candidate.isDeleted())
                 .filter(candidate -> passwordEncoder.matches(request.password(), candidate.getPasswordHash()))
                 .orElseThrow(() -> new UnauthorizedException("Wrong email or password."));
         if (!account.isEmailVerified()) {

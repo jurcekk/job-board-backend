@@ -120,8 +120,9 @@ class TalentApiTests extends ApiTestBase {
 
         assertThat(search()).bodyJson().extractingPath("$.totalElements").isEqualTo(6);
 
-        // 1 for the page of users + 1 for all their skills (@BatchSize), not 1 + 6.
-        assertThat(statistics.getPrepareStatementCount()).isEqualTo(2);
+        // 1 to check the token's account still exists (SecurityConfig.jwtDecoder) + 1 for the page of users
+        // + 1 for all their skills (@BatchSize), not 1 + 1 + 6.
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(3);
     }
 
     /** Registers a user, fills in the profile and skills, and returns the user's token. */

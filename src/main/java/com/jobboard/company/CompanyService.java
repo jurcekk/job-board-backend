@@ -28,7 +28,7 @@ public class CompanyService {
     /** Public: anyone can look at any company. */
     @Transactional(readOnly = true)
     public CompanyPageResponse getPage(Long companyId) {
-        return CompanyPageResponse.of(companies.findById(companyId)
+        return CompanyPageResponse.of(companies.findByAccountIdAndDeletedAtIsNull(companyId)
                 .orElseThrow(() -> new NotFoundException("Company not found.")));
     }
 

@@ -62,7 +62,7 @@ public class PublicJobService {
 
     @Transactional(readOnly = true)
     public List<JobSummary> listByCompany(Long companyId) {
-        if (!companies.existsById(companyId)) {
+        if (!companies.existsByAccountIdAndDeletedAtIsNull(companyId)) {
             throw new NotFoundException("Company not found.");
         }
         return jobs.findPublicByCompany(companyId, LocalDate.now(clock)).stream()

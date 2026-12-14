@@ -3,6 +3,7 @@ package com.jobboard.application;
 import com.jobboard.file.StoredFile;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -20,6 +21,11 @@ public interface JobApplicationRepository extends JpaRepository<JobApplication, 
     List<JobApplication> findAllByUserAccountIdOrderByAppliedAtDescIdDesc(Long userId);
 
     boolean existsByCv(StoredFile cv);
+
+    /** One DELETE statement for all of a user's applications (see AccountDeletionService for why). */
+    @Modifying
+    @Query("delete from JobApplication a where a.user.accountId = :userId")
+    void deleteAllOfUser(@Param("userId") Long userId);
 
     /**
      * An application as its company may see it: the job is the company's own and not deleted, and the

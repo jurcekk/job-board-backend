@@ -11,6 +11,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -62,6 +63,12 @@ public class FileService {
         files.delete(file);
         String key = file.getStorageKey();
         runAfterCommit(() -> storage.delete(key));
+    }
+
+    /** Every file an account uploaded (a user's CVs, a company's logo). */
+    @Transactional(readOnly = true)
+    public List<StoredFile> ownedBy(Long accountId) {
+        return files.findAllByOwnerAccountId(accountId);
     }
 
     public FileDownload download(StoredFile file) {

@@ -129,13 +129,14 @@ class AccessRulesApiTests extends ApiTestBase {
         assertThat(getWithToken(COMPANIES_ME, tampered)).hasStatus(HttpStatus.UNAUTHORIZED);
     }
 
+    /** Since M7 the token check also asks the database whether the account still exists. */
     @Test
-    void aValidTokenOfADeletedAccountGets404() {
+    void aValidTokenOfADeletedAccountIsRefused() {
         String token = accessTokenOfNewUser("anna@example.com");
         jdbc.update("DELETE FROM accounts WHERE email = ?", "anna@example.com"); // the profile goes with it
 
         assertThat(getWithToken(USERS_ME, token))
-                .hasStatus(HttpStatus.NOT_FOUND)
+                .hasStatus(HttpStatus.UNAUTHORIZED)
                 .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
     }
 
