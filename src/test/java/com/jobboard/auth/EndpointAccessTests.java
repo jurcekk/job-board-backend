@@ -8,8 +8,11 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.UUID;
@@ -152,6 +155,30 @@ class EndpointAccessTests extends ApiTestBase {
                     softly.assertThat(send(endpoint, company)).as(endpoint.key() + " as company").isNotIn(401, 403);
                 }
             }
+        }
+        softly.assertAll();
+    }
+
+    /**
+     * Swagger UI shows a lock on the endpoints that need a token (see OpenApiConfig). Compared with the
+     * same table, so the docs can't claim something the security rules don't do.
+     */
+    @Test
+    void theApiDocsShowWhichEndpointsNeedAToken() {
+        MvcTestResult result = mvc.get().uri("/v3/api-docs").exchange();
+        assertThat(result).hasStatusOk().bodyJson()
+                .extractingPath("$.components.securitySchemes.bearerAuth.scheme").isEqualTo("bearer");
+        JsonNode paths = JsonMapper.builder().build()
+                .readTree(result.getResponse().getContentAsByteArray()).path("paths");
+
+        SoftAssertions softly = new SoftAssertions();
+        for (Endpoint endpoint : ENDPOINTS) {
+            JsonNode operation = paths.path(endpoint.path()).path(endpoint.method().name().toLowerCase());
+            softly.assertThat(operation.isMissingNode()).as(endpoint.key() + " is documented").isFalse();
+            // "security": [] cancels the API-wide requirement: no token needed.
+            boolean documentedAsPublic = operation.has("security") && operation.get("security").isEmpty();
+            softly.assertThat(documentedAsPublic).as(endpoint.key() + " documented as public")
+                    .isEqualTo(endpoint.access() == PUBLIC);
         }
         softly.assertAll();
     }

@@ -1,5 +1,6 @@
 package com.jobboard.job;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import com.jobboard.common.PageResponse;
 import jakarta.validation.Valid;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /** Public job pages: no token needed (see SecurityConfig). */
+@SecurityRequirements // public: no token needed (see OpenApiConfig)
 @RestController
 @RequestMapping("/api/v1")
 public class PublicJobController {

@@ -1,5 +1,6 @@
 package com.jobboard.company;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import com.jobboard.file.FileInfo;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
@@ -42,6 +43,7 @@ public class CompanyLogoController {
     }
 
     /** Public, so an <img src="..."> tag can show it without a token. */
+    @SecurityRequirements // public: no token needed (see OpenApiConfig)
     @GetMapping("/{id}/logo")
     public ResponseEntity<Resource> logo(@PathVariable Long id) {
         return logoService.download(id).inlineCached(Duration.ofMinutes(5));

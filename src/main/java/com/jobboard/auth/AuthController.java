@@ -1,5 +1,6 @@
 package com.jobboard.auth;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * HTTP endpoints under /api/v1/auth. @RestController: every method's return value is written as JSON.
  */
+@SecurityRequirements // public: no token needed (see OpenApiConfig)
 @RestController
 @RequestMapping("/api/v1/auth")
 public class AuthController {

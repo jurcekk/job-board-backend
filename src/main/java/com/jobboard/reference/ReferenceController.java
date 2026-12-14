@@ -1,5 +1,6 @@
 package com.jobboard.reference;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -12,6 +13,7 @@ import java.util.List;
  * Tiny read-only lookups, so the controller talks to the repositories directly; a service layer
  * would add nothing here.
  */
+@SecurityRequirements // public: no token needed (see OpenApiConfig)
 @RestController
 @RequestMapping("/api/v1")
 public class ReferenceController {

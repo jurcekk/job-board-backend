@@ -1,11 +1,13 @@
 package com.jobboard.company;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Public company pages. */
+@SecurityRequirements // public: no token needed (see OpenApiConfig)
 @RestController
 @RequestMapping("/api/v1/companies")
 public class CompanyPageController {
