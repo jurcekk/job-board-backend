@@ -3,11 +3,11 @@ package com.jobboard.reference;
 /** One entry of a reference list: a category, an industry or a skill. */
 public record ReferenceItem(Long id, String name) {
 
-    static ReferenceItem of(Category category) {
+    public static ReferenceItem of(Category category) {
         return new ReferenceItem(category.getId(), category.getName());
     }
 
-    static ReferenceItem of(Industry industry) {
+    public static ReferenceItem of(Industry industry) {
         return new ReferenceItem(industry.getId(), industry.getName());
     }
 
