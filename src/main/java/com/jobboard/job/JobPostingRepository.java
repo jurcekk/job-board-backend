@@ -43,6 +43,38 @@ public interface JobPostingRepository extends JpaRepository<JobPosting, Long>, J
             """)
     Optional<JobPosting> findPublic(@Param("id") Long id, @Param("today") LocalDate today);
 
+    /** One row of {@link #countPublicByCompany}. */
+    interface CompanyJobCount {
+        Long getCompanyId();
+
+        Long getOpenJobs();
+    }
+
+    /**
+     * Companies with public jobs, the most open jobs first, with how many each has. Only ids and counts:
+     * the companies themselves are loaded afterwards, for just this page. A Page needs the total too, which
+     * countQuery gives. {@code pattern} is a LIKE pattern from Like.contains(), or "%" for every company.
+     */
+    @Query(value = """
+            select j.company.accountId as companyId, count(j) as openJobs from JobPosting j
+            where j.status = com.jobboard.job.JobStatus.PUBLISHED
+              and j.deletedAt is null
+              and j.expirationDate >= :today
+              and j.company.deletedAt is null
+              and j.company.name like :pattern escape '!'
+            group by j.company.accountId, j.company.name
+            order by count(j) desc, j.company.name asc, j.company.accountId asc
+            """, countQuery = """
+            select count(distinct j.company.accountId) from JobPosting j
+            where j.status = com.jobboard.job.JobStatus.PUBLISHED
+              and j.deletedAt is null
+              and j.expirationDate >= :today
+              and j.company.deletedAt is null
+              and j.company.name like :pattern escape '!'
+            """)
+    Page<CompanyJobCount> countPublicByCompany(@Param("today") LocalDate today, @Param("pattern") String pattern,
+                                               Pageable pageable);
+
     /** A company's public jobs, most recently published first. */
     @EntityGraph(attributePaths = {"company", "category"})
     @Query("""

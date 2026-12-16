@@ -33,7 +33,8 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AccountTokenService tokens;
     private final ApplicationEventPublisher events;
-    private final JwtService jwtService;
+    private final LoginSessionService sessions;
+    private final LoginThrottle throttle;
 
     // Constructor injection: Spring passes in the beans this service needs.
     public AuthService(AccountRepository accounts,
@@ -42,14 +43,16 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        AccountTokenService tokens,
                        ApplicationEventPublisher events,
-                       JwtService jwtService) {
+                       LoginSessionService sessions,
+                       LoginThrottle throttle) {
         this.accounts = accounts;
         this.users = users;
         this.companies = companies;
         this.passwordEncoder = passwordEncoder;
         this.tokens = tokens;
         this.events = events;
-        this.jwtService = jwtService;
+        this.sessions = sessions;
+        this.throttle = throttle;
     }
 
     /**
@@ -95,33 +98,50 @@ public class AuthService {
     /**
      * A wrong password and an unknown email get the same answer, so the error doesn't tell who is
      * registered. Only a caller who knows the password learns that the email isn't verified yet.
-     * readOnly = true: this transaction only reads, which lets the database and Hibernate skip some work.
+     * Too many wrong passwords from one address get 429 for a while (see LoginThrottle).
+     *
+     * @param clientAddress the caller's IP address, for the throttle
      */
-    @Transactional(readOnly = true)
-    public LoginResponse login(LoginRequest request) {
-        Account account = accounts.findByEmail(normalizeEmail(request.email()))
+    @Transactional
+    public LoginSessionService.Tokens login(LoginRequest request, String clientAddress) {
+        String email = normalizeEmail(request.email());
+        throttle.check(email, clientAddress);
+        Account account = accounts.findByEmail(email)
                 .filter(candidate -> !candidate.isDeleted())
                 .filter(candidate -> passwordEncoder.matches(request.password(), candidate.getPasswordHash()))
-                .orElseThrow(() -> new UnauthorizedException("Wrong email or password."));
+                .orElse(null);
+        if (account == null) {
+            throttle.failed(email, clientAddress);
+            throw new UnauthorizedException("Wrong email or password.");
+        }
+        throttle.succeeded(email, clientAddress);
         if (!account.isEmailVerified()) {
             throw new ForbiddenException(
                     "Verify your email address before logging in. If the link has expired, ask for a new one.");
         }
-        return new LoginResponse(jwtService.createAccessToken(account), "Bearer", jwtService.validFor().toSeconds());
+        return sessions.start(account);
+    }
+
+    @Transactional(readOnly = true)
+    public Account account(Long accountId) {
+        return accounts.findById(accountId)
+                .filter(account -> !account.isDeleted())
+                .orElseThrow(() -> new NotFoundException("This account no longer exists."));
     }
 
     /**
-     * Note: tokens issued before the change keep working until they expire (at most 1 hour). That is
-     * the price of stateless JWTs: the server keeps no list of logins it could cancel.
+     * Logs out the account's other devices: whoever knew the old password may be logged in somewhere.
+     * The login that made the change stays.
      */
     @Transactional
-    public void changePassword(Long accountId, ChangePasswordRequest request) {
+    public void changePassword(Long accountId, Long sessionId, ChangePasswordRequest request) {
         Account account = accounts.findById(accountId)
                 .orElseThrow(() -> new NotFoundException("This account no longer exists."));
         if (!passwordEncoder.matches(request.currentPassword(), account.getPasswordHash())) {
             throw new BadRequestException("The current password is wrong.");
         }
         account.changePasswordHash(passwordEncoder.encode(request.newPassword()));
+        sessions.endAllExcept(accountId, sessionId);
     }
 
     /** Emails a reset link if the email is registered. The caller gets the same answer either way. */
@@ -139,6 +159,8 @@ public class AuthService {
         account.changePasswordHash(passwordEncoder.encode(request.newPassword()));
         // The link was opened from this inbox, which proves the address as well as a verification link would.
         account.markEmailVerified();
+        // Someone may have used the old password: every device has to log in with the new one.
+        sessions.endAll(account.getId());
     }
 
     private Account createAccount(String rawEmail, String password, Role role) {

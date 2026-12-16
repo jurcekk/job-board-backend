@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -21,9 +22,19 @@ public class AccountController {
         this.authService = authService;
     }
 
+    /**
+     * Who is logged in. The web app can't read its own login cookie (it's httpOnly), so it asks here after
+     * logging in, and when a page opens, to learn the account's id and role.
+     */
+    @GetMapping
+    public AccountResponse me(@AuthenticationPrincipal Jwt jwt) {
+        return AccountResponse.from(authService.account(Long.valueOf(jwt.getSubject())));
+    }
+
+    /** Also logs out the account's other devices; this one stays logged in. */
     @PutMapping("/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangePasswordRequest request) {
-        authService.changePassword(Long.valueOf(jwt.getSubject()), request);
+        authService.changePassword(Long.valueOf(jwt.getSubject()), LoginSessionService.sessionId(jwt), request);
     }
 }

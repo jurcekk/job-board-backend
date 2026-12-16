@@ -40,6 +40,12 @@ public class PublicJobController {
         return jobService.get(id, jwt == null ? null : Long.valueOf(jwt.getSubject()));
     }
 
+    /** Companies with open jobs, the most first. Companies without any aren't listed. */
+    @GetMapping("/companies")
+    public PageResponse<HiringCompany> companies(@Valid @ModelAttribute CompanySearchRequest request) {
+        return jobService.hiringCompanies(request);
+    }
+
     @GetMapping("/companies/{id}/jobs")
     public List<JobSummary> companyJobs(@PathVariable Long id) {
         return jobService.listByCompany(id);

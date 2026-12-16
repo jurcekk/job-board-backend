@@ -4,6 +4,7 @@ import com.jobboard.application.JobApplicationRepository;
 import com.jobboard.auth.Account;
 import com.jobboard.auth.AccountRepository;
 import com.jobboard.auth.AccountTokenRepository;
+import com.jobboard.auth.LoginSessionService;
 import com.jobboard.common.error.BadRequestException;
 import com.jobboard.common.error.NotFoundException;
 import com.jobboard.company.Company;
@@ -27,6 +28,7 @@ public class AccountDeletionService {
 
     private final AccountRepository accounts;
     private final AccountTokenRepository tokens;
+    private final LoginSessionService sessions;
     private final CompanyRepository companies;
     private final JobPostingRepository jobs;
     private final JobApplicationRepository applications;
@@ -35,11 +37,12 @@ public class AccountDeletionService {
     private final Clock clock;
 
     public AccountDeletionService(AccountRepository accounts, AccountTokenRepository tokens,
-                                  CompanyRepository companies, JobPostingRepository jobs,
+                                  LoginSessionService sessions, CompanyRepository companies, JobPostingRepository jobs,
                                   JobApplicationRepository applications, FileService fileService,
                                   PasswordEncoder passwordEncoder, Clock clock) {
         this.accounts = accounts;
         this.tokens = tokens;
+        this.sessions = sessions;
         this.companies = companies;
         this.jobs = jobs;
         this.applications = applications;
@@ -95,6 +98,7 @@ public class AccountDeletionService {
                 .forEach(job -> job.delete(now));
         // An unused reset link could otherwise set a new password on the closed account.
         tokens.deleteAllOfAccount(account.getId());
+        sessions.endAll(account.getId());
         account.markDeleted(now);
     }
 }

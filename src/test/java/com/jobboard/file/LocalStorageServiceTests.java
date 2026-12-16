@@ -26,7 +26,8 @@ class LocalStorageServiceTests {
     void setUp() {
         AppProperties app = new AppProperties("http://localhost", "test@example.com",
                 new AppProperties.Jwt("x".repeat(32), Duration.ofHours(1)),
-                new AppProperties.Storage(folder.toString()));
+                new AppProperties.Storage(folder.toString()),
+                new AppProperties.Session(Duration.ofDays(30), false));
         storage = new LocalStorageService(app);
     }
 
@@ -55,7 +56,8 @@ class LocalStorageServiceTests {
         Path missing = folder.resolve("a/b");
         new LocalStorageService(new AppProperties("http://localhost", "test@example.com",
                 new AppProperties.Jwt("x".repeat(32), Duration.ofHours(1)),
-                new AppProperties.Storage(missing.toString())));
+                new AppProperties.Storage(missing.toString()),
+                new AppProperties.Session(Duration.ofDays(30), false)));
 
         assertThat(missing).isDirectory();
     }

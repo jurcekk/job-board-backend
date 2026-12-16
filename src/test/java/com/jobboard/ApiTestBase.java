@@ -1,6 +1,7 @@
 package com.jobboard;
 
 import com.jayway.jsonpath.JsonPath;
+import com.jobboard.auth.LoginThrottle;
 import com.jobboard.common.MarketTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,9 +79,18 @@ public abstract class ApiTestBase {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private LoginThrottle loginThrottle;
+
     @BeforeEach
     void forgetSentEmails() {
         mail.reset();
+    }
+
+    /** The throttle lives in memory, and all API tests share one running application. */
+    @BeforeEach
+    void forgetWrongPasswords() {
+        loginThrottle.reset();
     }
 
     @BeforeEach

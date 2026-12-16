@@ -18,6 +18,7 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /** What a company does with its own jobs. Every method takes the company's id from its token. */
 @Service
@@ -31,14 +32,16 @@ public class CompanyJobService {
     private final CategoryRepository categories;
     private final SkillService skillService;
     private final Clock clock;
+    private final ApplicantCounter applicantCounter;
 
     public CompanyJobService(JobPostingRepository jobs, CompanyRepository companies, CategoryRepository categories,
-                             SkillService skillService, Clock clock) {
+                             SkillService skillService, Clock clock, ApplicantCounter applicantCounter) {
         this.jobs = jobs;
         this.companies = companies;
         this.categories = categories;
         this.skillService = skillService;
         this.clock = clock;
+        this.applicantCounter = applicantCounter;
     }
 
     @Transactional
@@ -105,9 +108,11 @@ public class CompanyJobService {
 
     /** All the company's jobs, in every state except deleted, newest first. */
     @Transactional(readOnly = true)
-    public List<JobSummary> listOwn(Long companyId) {
-        return jobs.findAllByCompanyAccountIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(companyId).stream()
-                .map(JobSummary::of)
+    public List<OwnJobSummary> listOwn(Long companyId) {
+        List<JobPosting> own = jobs.findAllByCompanyAccountIdAndDeletedAtIsNullOrderByCreatedAtDescIdDesc(companyId);
+        Map<Long, ApplicantCount> counts = applicantCounter.countByJob(own.stream().map(JobPosting::getId).toList());
+        return own.stream()
+                .map(job -> OwnJobSummary.of(job, counts.getOrDefault(job.getId(), ApplicantCount.NONE)))
                 .toList();
     }
 

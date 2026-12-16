@@ -21,6 +21,7 @@ import java.util.stream.Stream;
 import static com.jobboard.auth.EndpointAccessTests.Access.COMPANY;
 import static com.jobboard.auth.EndpointAccessTests.Access.LOGGED_IN;
 import static com.jobboard.auth.EndpointAccessTests.Access.PUBLIC;
+import static com.jobboard.auth.EndpointAccessTests.Access.REFRESH_COOKIE;
 import static com.jobboard.auth.EndpointAccessTests.Access.USER;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -33,7 +34,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class EndpointAccessTests extends ApiTestBase {
 
-    enum Access { PUBLIC, LOGGED_IN, USER, COMPANY }
+    /** REFRESH_COOKIE: public for Spring Security, but only the login's refresh cookie gets past the controller. */
+    enum Access { PUBLIC, REFRESH_COOKIE, LOGGED_IN, USER, COMPANY }
 
     record Endpoint(HttpMethod method, String path, Access access) {
 
@@ -54,6 +56,8 @@ class EndpointAccessTests extends ApiTestBase {
             new Endpoint(HttpMethod.POST, "/api/v1/auth/verify-email", PUBLIC),
             new Endpoint(HttpMethod.POST, "/api/v1/auth/resend-verification", PUBLIC),
             new Endpoint(HttpMethod.POST, "/api/v1/auth/login", PUBLIC),
+            new Endpoint(HttpMethod.POST, "/api/v1/auth/refresh", REFRESH_COOKIE),
+            new Endpoint(HttpMethod.POST, "/api/v1/auth/logout", PUBLIC),
             new Endpoint(HttpMethod.POST, "/api/v1/auth/forgot-password", PUBLIC),
             new Endpoint(HttpMethod.POST, "/api/v1/auth/reset-password", PUBLIC),
             new Endpoint(HttpMethod.GET, "/api/v1/categories", PUBLIC),
@@ -61,10 +65,12 @@ class EndpointAccessTests extends ApiTestBase {
             new Endpoint(HttpMethod.GET, "/api/v1/skills", PUBLIC),
             new Endpoint(HttpMethod.GET, "/api/v1/jobs", PUBLIC),
             new Endpoint(HttpMethod.GET, "/api/v1/jobs/{id}", PUBLIC),
+            new Endpoint(HttpMethod.GET, "/api/v1/companies", PUBLIC),
             new Endpoint(HttpMethod.GET, "/api/v1/companies/{id}", PUBLIC),
             new Endpoint(HttpMethod.GET, "/api/v1/companies/{id}/jobs", PUBLIC),
             new Endpoint(HttpMethod.GET, "/api/v1/companies/{id}/logo", PUBLIC),
             // Any logged-in account
+            new Endpoint(HttpMethod.GET, "/api/v1/account", LOGGED_IN),
             new Endpoint(HttpMethod.PUT, "/api/v1/account/password", LOGGED_IN),
             new Endpoint(HttpMethod.DELETE, "/api/v1/account", LOGGED_IN),
             new Endpoint(HttpMethod.GET, "/api/v1/applications/{id}/cv", LOGGED_IN),
@@ -132,6 +138,8 @@ class EndpointAccessTests extends ApiTestBase {
             int status = send(endpoint, null);
             if (endpoint.access() == PUBLIC) {
                 softly.assertThat(status).as(endpoint.key()).isNotIn(401, 403);
+            } else if (endpoint.access() == REFRESH_COOKIE) {
+                softly.assertThat(status).as(endpoint.key()).isEqualTo(401); // no cookie, nothing to renew
             } else {
                 softly.assertThat(status).as(endpoint.key()).isEqualTo(401);
             }
@@ -149,10 +157,16 @@ class EndpointAccessTests extends ApiTestBase {
             switch (endpoint.access()) {
                 case USER -> softly.assertThat(send(endpoint, company)).as(endpoint.key()).isEqualTo(403);
                 case COMPANY -> softly.assertThat(send(endpoint, user)).as(endpoint.key()).isEqualTo(403);
+                // A token isn't a refresh cookie.
+                case REFRESH_COOKIE -> softly.assertThat(send(endpoint, user)).as(endpoint.key()).isEqualTo(401);
                 // Let in (the answer is then 400 or 404: no body was sent, no such id).
                 case PUBLIC, LOGGED_IN -> {
-                    softly.assertThat(send(endpoint, user)).as(endpoint.key() + " as user").isNotIn(401, 403);
-                    softly.assertThat(send(endpoint, company)).as(endpoint.key() + " as company").isNotIn(401, 403);
+                    // Logging out ends the login it's sent with, so it gets logins of its own.
+                    boolean logout = endpoint.path().endsWith("/logout");
+                    softly.assertThat(send(endpoint, logout ? accessTokenFor("anna@example.com") : user))
+                            .as(endpoint.key() + " as user").isNotIn(401, 403);
+                    softly.assertThat(send(endpoint, logout ? accessTokenFor("hr@acme.eu") : company))
+                            .as(endpoint.key() + " as company").isNotIn(401, 403);
                 }
             }
         }
@@ -178,7 +192,7 @@ class EndpointAccessTests extends ApiTestBase {
             // "security": [] cancels the API-wide requirement: no token needed.
             boolean documentedAsPublic = operation.has("security") && operation.get("security").isEmpty();
             softly.assertThat(documentedAsPublic).as(endpoint.key() + " documented as public")
-                    .isEqualTo(endpoint.access() == PUBLIC);
+                    .isEqualTo(endpoint.access() == PUBLIC || endpoint.access() == REFRESH_COOKIE);
         }
         softly.assertAll();
     }

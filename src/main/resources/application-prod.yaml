@@ -1,0 +1,39 @@
+# Settings for production (SPRING_PROFILES_ACTIVE=prod). Secrets and addresses come from environment
+# variables, never from this file: see the README's Configuration table and docs/deploy in the frontend.
+server:
+  # The app runs behind a reverse proxy (Caddy) that handles HTTPS. Trust its X-Forwarded-For and
+  # X-Forwarded-Proto headers, so the client's real address (for the login throttle) and HTTPS are seen.
+  forward-headers-strategy: native
+
+spring:
+  docker:
+    compose:
+      # Docker Compose support is for development only.
+      enabled: false
+  jpa:
+    properties:
+      hibernate:
+        # Less noise in the logs.
+        generate_statistics: false
+
+# Swagger UI and the OpenAPI file are for developers; set SPRINGDOC_SWAGGER_UI_ENABLED=true and
+# SPRINGDOC_API_DOCS_ENABLED=true to show them anyway.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Only /actuator/health: UP or DOWN, with no details, for Docker's health check.
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+app:
+  session:
+    secure-cookies: true

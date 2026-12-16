@@ -1,8 +1,10 @@
 package com.jobboard.job;
 
+import com.jobboard.common.Like;
 import com.jobboard.common.PageResponse;
 import com.jobboard.common.error.BadRequestException;
 import com.jobboard.common.error.NotFoundException;
+import com.jobboard.company.Company;
 import com.jobboard.company.CompanyRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -13,7 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** Reading jobs from the outside: what anyone may see. */
 @Service
@@ -44,6 +49,23 @@ public class PublicJobService {
                         : jobs.findByIdAndCompanyAccountIdAndDeletedAtIsNull(jobId, viewerAccountId))
                 .map(JobPostingResponse::of)
                 .orElseThrow(() -> new NotFoundException("Job not found."));
+    }
+
+    /**
+     * GET /companies: companies that are hiring, the most open jobs first. Two queries per page: the counts,
+     * then the companies (with their industries, in the same query).
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<HiringCompany> hiringCompanies(CompanySearchRequest request) {
+        String pattern = request.q() == null || request.q().isBlank() ? "%" : Like.contains(request.q().strip());
+        Pageable pageable = PageRequest.of(request.page() == null ? 0 : request.page(),
+                request.size() == null ? CompanySearchRequest.DEFAULT_SIZE : request.size());
+        Page<JobPostingRepository.CompanyJobCount> counts =
+                jobs.countPublicByCompany(LocalDate.now(clock), pattern, pageable);
+        Map<Long, Company> byId = companies.findAllWithIndustryByAccountIdIn(
+                        counts.getContent().stream().map(JobPostingRepository.CompanyJobCount::getCompanyId).toList())
+                .stream().collect(Collectors.toMap(Company::getAccountId, Function.identity()));
+        return PageResponse.of(counts, row -> HiringCompany.of(byId.get(row.getCompanyId()), row.getOpenJobs()));
     }
 
     /** GET /jobs: every filter optional, all combined; newest first unless sorted by salary. */

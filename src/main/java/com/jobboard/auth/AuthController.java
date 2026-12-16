@@ -1,8 +1,17 @@
 package com.jobboard.auth;
 
+import com.jobboard.common.error.UnauthorizedException;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,9 +27,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final LoginSessionService sessions;
+    private final AuthCookies cookies;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, LoginSessionService sessions, AuthCookies cookies) {
         this.authService = authService;
+        this.sessions = sessions;
+        this.cookies = cookies;
     }
 
     /**
@@ -46,10 +59,53 @@ public class AuthController {
         authService.verifyEmail(request.token());
     }
 
-    /** 200 with a token, 401 for a wrong email or password, 403 while the email isn't verified. */
+    /**
+     * 200 with a token and the login cookies, 401 for a wrong email or password, 403 while the email isn't
+     * verified, 429 after too many wrong passwords.
+     * <p>
+     * getRemoteAddr() is the caller's address. Behind the reverse proxy in production, Spring reads it from the
+     * proxy's X-Forwarded-For header instead (server.forward-headers-strategy in application-prod.yaml).
+     */
     @PostMapping("/login")
-    public LoginResponse login(@Valid @RequestBody LoginRequest request) {
-        return authService.login(request);
+    public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http,
+                               HttpServletResponse response) {
+        LoginSessionService.Tokens tokens = authService.login(request, http.getRemoteAddr());
+        cookies.addLoggedIn(response, tokens);
+        return LoginResponse.of(tokens);
+    }
+
+    /**
+     * Renews the login with the refresh cookie: 204 with new cookies. When the login has ended, 401 with
+     * cookies that delete the old ones, so the browser stops sending them.
+     */
+    @PostMapping("/refresh")
+    public ResponseEntity<ProblemDetail> refresh(
+            @CookieValue(name = AuthCookies.REFRESH, required = false) String refreshToken, HttpServletResponse response) {
+        try {
+            cookies.addLoggedIn(response, sessions.refresh(refreshToken));
+            return ResponseEntity.noContent().build();
+        } catch (UnauthorizedException ended) {
+            cookies.addLoggedOut(response);
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+                    .body(ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, ended.getMessage()));
+        }
+    }
+
+    /**
+     * Ends the login and deletes the cookies. Always 204: logging out twice, or without a login, is fine.
+     * API tools that have only the access token can log out by sending it as usual.
+     */
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@CookieValue(name = AuthCookies.REFRESH, required = false) String refreshToken,
+                       @AuthenticationPrincipal Jwt accessToken, HttpServletResponse response) {
+        if (refreshToken != null && !refreshToken.isBlank()) {
+            sessions.end(refreshToken);
+        } else if (accessToken != null) {
+            sessions.end(accessToken);
+        }
+        cookies.addLoggedOut(response);
     }
 
     /** Always 204, whether the email is registered or not. The link in the email works for 1 hour. */

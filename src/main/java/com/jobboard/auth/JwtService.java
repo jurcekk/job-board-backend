@@ -18,13 +18,18 @@ import java.time.Instant;
  * Anyone can read the claims (they are only Base64-encoded, not encrypted), so a JWT never holds
  * secrets. But only we can produce a valid signature, because only we know the key. If someone
  * changes a claim, e.g. their role, the signature no longer matches and the token is refused.
- * This is why the server doesn't need to store logins ("stateless"): the token proves itself.
+ * <p>
+ * The token also names its login ("sid"), and SecurityConfig checks on every request that this login hasn't
+ * ended. That one lookup is what makes logging out, or changing the password, take effect at once.
  */
 @Service
 public class JwtService {
 
     /** The claim that holds the account's role; SecurityConfig reads it back. */
     static final String ROLE_CLAIM = "role";
+
+    /** The claim that names the login this token belongs to (a row of login_sessions). */
+    static final String SESSION_CLAIM = "sid";
 
     private final JwtEncoder encoder;
     private final Duration validFor;
@@ -34,13 +39,14 @@ public class JwtService {
         this.validFor = app.jwt().validFor();
     }
 
-    public String createAccessToken(Account account) {
+    public String createAccessToken(Account account, Long sessionId) {
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(account.getId().toString())   // "sub": who this token belongs to
                 .issuedAt(now)                          // "iat"
                 .expiresAt(now.plus(validFor))          // "exp": refused after this moment
                 .claim(ROLE_CLAIM, account.getRole().name())
+                .claim(SESSION_CLAIM, sessionId.toString())
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).type("JWT").build();
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

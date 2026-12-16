@@ -56,8 +56,9 @@ public class CompanyJobController {
         jobService.delete(companyId(jwt), id);
     }
 
+    /** The company's jobs, newest first, each with its applicant counts. */
     @GetMapping("/companies/me/jobs")
-    public List<JobSummary> listOwn(@AuthenticationPrincipal Jwt jwt) {
+    public List<OwnJobSummary> listOwn(@AuthenticationPrincipal Jwt jwt) {
         return jobService.listOwn(companyId(jwt));
     }
 

@@ -8,6 +8,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -58,13 +59,27 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * 401 from Spring Security: no token, or one that is broken, forged or expired. These errors happen
-     * in the security filters, before any controller runs; SecurityConfig hands them over to us.
+     * 401 from Spring Security: no token, or one that is broken, forged, expired or whose login has ended.
+     * These errors happen in the security filters, before any controller runs; SecurityConfig hands them
+     * over to us.
      */
     @ExceptionHandler(AuthenticationException.class)
     ProblemDetail handleAuthentication(AuthenticationException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
-                "Log in first, then send the token in the header 'Authorization: Bearer <token>'.");
+                "Log in first. (API tools: send the token in the header 'Authorization: Bearer <token>'.)");
+    }
+
+    /**
+     * 403 for a request with login cookies but without the right X-XSRF-TOKEN header (see SecurityConfig).
+     * "code" lets the web app tell this apart from a wrong role: the answer brings a fresh XSRF-TOKEN cookie,
+     * so the app can simply send the request again.
+     */
+    @ExceptionHandler(CsrfException.class)
+    ProblemDetail handleCsrf(CsrfException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
+                "This request failed a security check. Reload the page and try again.");
+        problem.setProperty("code", "CSRF");
+        return problem;
     }
 
     /** 403 from Spring Security: the token is fine, but this account's role may not use this endpoint. */

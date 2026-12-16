@@ -1,6 +1,8 @@
 package com.jobboard.deletion;
 
+import com.jobboard.auth.AuthCookies;
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -16,9 +18,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AccountDeletionController {
 
     private final AccountDeletionService deletionService;
+    private final AuthCookies cookies;
 
-    public AccountDeletionController(AccountDeletionService deletionService) {
+    public AccountDeletionController(AccountDeletionService deletionService, AuthCookies cookies) {
         this.deletionService = deletionService;
+        this.cookies = cookies;
     }
 
     /**
@@ -27,7 +31,10 @@ public class AccountDeletionController {
      */
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody DeleteAccountRequest request) {
+    public void delete(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody DeleteAccountRequest request,
+                       HttpServletResponse response) {
         deletionService.delete(Long.valueOf(jwt.getSubject()), request.password());
+        // The logins are gone with the account; the cookies are deleted too, so the browser stops sending them.
+        cookies.addLoggedOut(response);
     }
 }

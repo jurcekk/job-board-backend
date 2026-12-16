@@ -7,12 +7,15 @@ spring:
     port: 1025
 
 app:
-  # The future JavaScript frontend (Vite's default port). Links in emails point here.
+  # The web frontend (job-board-frontend runs on this port). Links in emails point here.
   frontend-url: http://localhost:5173
   jwt:
     # Signs the login tokens. For development only: this file is public on GitHub, so production
     # must set its own secret in the environment variable APP_JWT_SECRET.
     secret: dev-only-jwt-secret-never-use-in-production-1234567890
+  session:
+    # The dev site is http://localhost, not HTTPS, so the login cookies can't be Secure here.
+    secure-cookies: false
   storage:
     # Uploaded CVs and logos. The folder is git-ignored.
     root: ./uploads

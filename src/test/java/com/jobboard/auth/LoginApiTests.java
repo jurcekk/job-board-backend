@@ -28,21 +28,22 @@ class LoginApiTests extends ApiTestBase {
         assertThat(login("Anna@Example.com", PASSWORD))
                 .hasStatus(HttpStatus.OK)
                 .bodyJson().isLenientlyEqualTo("""
-                        {"tokenType": "Bearer", "expiresIn": 3600}
+                        {"tokenType": "Bearer", "expiresIn": 900}
                         """);
     }
 
     @Test
-    void theTokenSaysWhoYouAreAndExpiresAfterOneHour() {
+    void theTokenSaysWhoYouAreAndExpiresAfter15Minutes() {
         String token = accessTokenOfNewCompany("hr@acme.eu");
 
         Jwt jwt = jwtDecoder.decode(token);
         Long accountId = accounts.findByEmail("hr@acme.eu").orElseThrow().getId();
         assertThat(jwt.getSubject()).isEqualTo(accountId.toString());
         assertThat(jwt.getClaimAsString("role")).isEqualTo("COMPANY");
-        assertThat(Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt())).isEqualTo(Duration.ofHours(1));
+        assertThat(Duration.between(jwt.getIssuedAt(), jwt.getExpiresAt())).isEqualTo(Duration.ofMinutes(15));
         // Anyone can read a JWT's claims, so nothing personal goes in.
-        assertThat(jwt.getClaims()).containsOnlyKeys("sub", "iat", "exp", "role");
+        // "sid" names the login (a row of login_sessions), so logging out can end it at once.
+        assertThat(jwt.getClaims()).containsOnlyKeys("sub", "iat", "exp", "role", "sid");
     }
 
     @Test

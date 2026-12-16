@@ -28,5 +28,10 @@ spring:
 app:
   mail-from: "Job Board <no-reply@jobboard.local>"
   jwt:
-    # How long a login lasts; after that, log in again (refresh tokens come after the MVP).
-    valid-for: 1h
+    # How long an access token works. The web app renews it quietly with the refresh cookie (see app.session).
+    valid-for: 15m
+  session:
+    # How long a login lasts without being used: every renewal starts these 30 days again.
+    valid-for: 30d
+    # The login cookies travel over HTTPS only. application-dev.yaml turns this off for http://localhost.
+    secure-cookies: true
