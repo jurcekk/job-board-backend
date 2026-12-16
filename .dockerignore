@@ -1,0 +1,9 @@
+# Not needed to build the image, and some of it is large or private.
+.git
+.idea
+.vscode
+target
+uploads
+http
+docs
+*.iml

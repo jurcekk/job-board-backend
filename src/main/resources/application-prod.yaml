@@ -10,6 +10,17 @@ spring:
     compose:
       # Docker Compose support is for development only.
       enabled: false
+  mail:
+    # Real mail servers want a login over an encrypted connection (port 587 with STARTTLS).
+    # SPRING_MAIL_HOST, SPRING_MAIL_USERNAME and SPRING_MAIL_PASSWORD come from the environment.
+    port: 587
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   jpa:
     properties:
       hibernate:

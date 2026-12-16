@@ -1,7 +1,7 @@
 # Job Board Backend: Requirements
 
 A REST API for a job board. **Job seekers** search and apply for jobs; **companies** post jobs, review applicants
-and search for anonymous candidates. The MVP is backend-only; a separate JavaScript frontend comes later.
+and search for anonymous candidates. The MVP is backend-only; the web app followed in a separate repository, job-board-frontend.
 
 Built with Java 25, Spring Boot 4, Maven and MySQL, in small steps, as a hands-on way to learn backend development.
 
@@ -12,7 +12,7 @@ Built with Java 25, Spring Boot 4, Maven and MySQL, in small steps, as a hands-o
 | Stack | Java 25, Spring Boot 4.x, Maven wrapper; package-by-feature: `com.jobboard.{auth,user,company,job,application,talent,common}` |
 | Database | MySQL 8.4 in Docker Compose; Flyway SQL migrations (`ddl-auto=validate`); plain Java and records, no Lombok |
 | Accounts | Shared `accounts` login table (role USER or COMPANY) with `users` / `companies` profiles (1:1); no admin in the MVP; the email can't be changed in the MVP |
-| Auth | JWT bearer token valid for 1 hour (refresh tokens after the MVP). The email must be verified before login; unverified accounts are kept and can request a new link. Password reset by email, change password, delete account |
+| Auth | JWT bearer token valid for 1 hour in the MVP; since 1.0, a 15-minute JWT and a 30-day refresh token in httpOnly cookies. The email must be verified before login; unverified accounts are kept and can request a new link. Password reset by email, change password, delete account |
 | Company sign-up | Email, password and name only; country and description are required before publishing the first job |
 | Job posting | Title, description, work mode (ON_SITE / HYBRID / REMOTE), employment type, experience level, category, skills, required salary range in **EUR** (min–max and period), city and country, expiration date (from tomorrow up to 60 days ahead, extendable) |
 | Job lifecycle | DRAFT → PUBLISHED → CLOSED; edit, close early, **soft delete** (applicants see "Job removed"); an expired job is hidden and can't be applied to |
@@ -163,10 +163,11 @@ search-filter columns are indexed.
 3. **Search engine:** Elasticsearch or OpenSearch for job and talent search (relevance ranking, typo tolerance),
    kept in sync with the database, compared with the MySQL version.
 4. **Deployment:** container image, production profile with secrets from environment variables, managed MySQL,
-   a cloud host, and a GitHub Actions deploy step.
+   a cloud host, and a GitHub Actions deploy step. Done in 1.0: the image, the `prod` profile and a one-server
+   Docker Compose setup (the frontend's `docs/deploy.md`); still open: managed MySQL and a deploy step.
 
-Smaller follow-ups: refresh tokens, changing email, more currencies, an admin role, rate limiting, monitoring
-(Actuator and metrics).
+Smaller follow-ups: changing email, more currencies, an admin role, rate limiting beyond logins, metrics.
+Refresh tokens, a limit on wrong passwords and a health check came in 1.0.
 
 ## MVP acceptance scenario
 1. A company registers, verifies its email via Mailpit, and logs in. Publishing fails until its country and

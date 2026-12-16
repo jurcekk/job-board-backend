@@ -23,3 +23,13 @@ jobs:
 
       - name: Build and run all tests
         run: ./mvnw -B -ntp verify
+
+  image:
+    name: Container image builds
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Build the image (not pushed anywhere)
+        run: docker build --tag job-board-backend:ci .
